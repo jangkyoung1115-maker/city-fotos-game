@@ -1252,6 +1252,47 @@ html body #project-intro .project-start-hotspot:active{
 }
 </style>
 
+
+<style id="final-user-spacing-adjustment-20261201">
+/* Fine tune only the final overlay typography and CTA proportions. */
+#project-intro .mobile-title-english,
+#project-title-screen .mobile-title-english{
+  top:27.8%!important;
+  left:2%!important; right:2%!important;
+  margin:0!important;
+  white-space:nowrap!important;
+}
+#project-intro .mobile-title-copy p,
+#project-title-screen .mobile-title-copy p{
+  top:34.2%!important;
+  left:2.5%!important; right:2.5%!important;
+  margin:0!important;
+  font-size:clamp(10px,2.75vw,13px)!important;
+  line-height:1.35!important;
+  letter-spacing:0!important;
+  white-space:nowrap!important;
+  word-break:keep-all!important;
+}
+#project-intro .project-start-hotspot,
+#project-title-screen .project-start-hotspot{
+  width:min(66vw,300px)!important;
+  min-width:0!important;
+  min-height:62px!important;
+  padding:12px 22px!important;
+  box-sizing:border-box!important;
+}
+@media (max-width:390px){
+  #project-intro .mobile-title-copy p,
+  #project-title-screen .mobile-title-copy p{
+    font-size:10px!important;
+  }
+  #project-intro .project-start-hotspot,
+  #project-title-screen .project-start-hotspot{
+    width:68vw!important;
+  }
+}
+</style>
+
 </head>
 <body>
 
