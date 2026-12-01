@@ -722,6 +722,39 @@
   65% {opacity:.82;transform:translate(-50%,-50%) scale(.99);filter:blur(1px) brightness(1);}
   100% {opacity:1;transform:translate(-50%,-50%) scale(1);filter:blur(0) brightness(1);}
 }
+
+/* === 빛나고 밝은 프로젝트 시작 연출 === */
+#project-intro,#project-title-screen,#project-epilogue{position:fixed;inset:0;z-index:2147483000;display:flex;align-items:center;justify-content:center;overflow:hidden;color:#edf8ff;text-align:center;background:radial-gradient(ellipse at 50% 58%,rgba(15,87,151,.34),transparent 48%),linear-gradient(180deg,#030914,#07182b 55%,#020711);font-family:'Apple SD Gothic Neo','Malgun Gothic',sans-serif}
+#project-intro{animation:pIntroFade 4s ease forwards}
+#project-intro .intro-horizon{position:absolute;left:50%;top:58%;width:min(80vw,760px);height:2px;transform:translate(-50%,-50%);background:linear-gradient(90deg,transparent,rgba(80,199,255,.9),transparent);box-shadow:0 0 18px 5px rgba(42,166,255,.45);animation:pHorizon 2.8s ease-in-out infinite}
+#project-intro .intro-core{position:absolute;left:50%;top:58%;width:9px;height:9px;border-radius:50%;background:#dffaff;box-shadow:0 0 20px 9px #26aaff,0 0 90px 35px rgba(0,139,255,.42);transform:translate(-50%,-50%);animation:pCore 3.6s ease-out forwards}
+#project-intro .intro-word{position:relative;z-index:2;margin-top:-12vh;font-size:clamp(15px,2.3vw,25px);font-weight:300;letter-spacing:.55em;color:rgba(220,244,255,.88);text-shadow:0 0 22px rgba(57,177,255,.7);animation:pWord 3.5s ease both}
+#project-title-screen,#project-epilogue{display:none}
+.project-screen-inner{position:relative;z-index:2;width:min(90vw,680px);padding:36px 24px;box-sizing:border-box}
+.project-eyebrow{color:#76d8ff;font-size:11px;letter-spacing:.38em;margin-bottom:24px}
+.project-main-title{margin:0;font-size:clamp(34px,7vw,68px);font-weight:300;letter-spacing:.12em;line-height:1.35;color:#f2fbff;text-shadow:0 0 34px rgba(55,172,255,.35)}
+.project-subtitle{margin:20px auto 34px;max-width:520px;color:#a9c9dc;font-size:clamp(12px,2vw,15px);line-height:2;letter-spacing:.08em}
+.project-screen-button{display:inline-block;min-width:210px;margin:7px;padding:14px 22px;border:1px solid rgba(114,213,255,.68);border-radius:2px;color:#eaf9ff;background:rgba(13,55,88,.42);cursor:pointer;font-size:12px;letter-spacing:.16em;transition:.25s;backdrop-filter:blur(8px)}
+.project-screen-button:hover{background:rgba(35,132,190,.38);box-shadow:0 0 24px rgba(41,169,255,.3);transform:translateY(-2px)}
+.epilogue-choice{display:block;width:min(100%,430px);margin:10px auto;padding:15px 18px;text-align:left;border:1px solid rgba(116,203,244,.35);background:rgba(9,34,58,.62);color:#e8f7ff;cursor:pointer;letter-spacing:.06em;font-size:13px}
+.epilogue-choice:hover,.epilogue-choice.selected{border-color:#69d7ff;background:rgba(24,91,133,.58);box-shadow:inset 3px 0 #65d5ff,0 0 18px rgba(41,169,255,.16)}
+#epilogue-description{min-height:44px;margin:18px auto;max-width:480px;color:#a9c9dc;font-size:12px;line-height:1.9}
+@keyframes pIntroFade{0%,78%{opacity:1}100%{opacity:0;visibility:hidden}}
+@keyframes pHorizon{0%,100%{opacity:.25;transform:translate(-50%,-50%) scaleX(.45)}50%{opacity:1;transform:translate(-50%,-50%) scaleX(1)}}
+@keyframes pCore{0%{opacity:0;transform:translate(-50%,80px) scale(.2)}35%{opacity:1}100%{opacity:.85;transform:translate(-50%,-28px) scale(1.5)}}
+@keyframes pWord{0%,15%{opacity:0;filter:blur(8px);letter-spacing:.9em}45%,85%{opacity:1;filter:blur(0);letter-spacing:.55em}100%{opacity:0}}
+/* 지도와 분리된 푸른빛 레이어 */
+#buried-blue-light{position:fixed;inset:0;z-index:30;pointer-events:none;overflow:hidden;opacity:.78;mix-blend-mode:screen}
+#buried-blue-light .ground-glow{position:absolute;left:50%;top:72%;width:min(54vw,620px);height:min(17vh,150px);transform:translate(-50%,-50%);border-radius:50%;background:radial-gradient(ellipse,rgba(26,151,255,.32),rgba(18,101,211,.16) 34%,transparent 72%);filter:blur(16px);animation:pGround 5.2s ease-in-out infinite}
+#buried-blue-light .ground-crack{position:absolute;left:50%;top:72%;width:min(40vw,430px);height:2px;transform:translate(-50%,-50%) rotate(-8deg);background:linear-gradient(90deg,transparent,rgba(111,224,255,.9),transparent);box-shadow:0 0 10px 2px rgba(54,174,255,.55);animation:pCrack 4.8s ease-in-out infinite}
+#buried-blue-light .mist{position:absolute;left:50%;top:68%;width:250px;height:120px;transform:translateX(-50%);border-radius:50%;background:radial-gradient(ellipse,rgba(54,171,255,.16),transparent 70%);filter:blur(18px);animation:pMist 6s ease-in-out infinite}
+#buried-blue-light .particle{position:absolute;bottom:24%;width:3px;height:3px;border-radius:50%;background:#b8f4ff;box-shadow:0 0 8px 3px rgba(63,181,255,.8);animation:pParticle var(--duration,5s) linear infinite;animation-delay:var(--delay,0s);left:var(--x,50%)}
+@keyframes pGround{0%,100%{opacity:.45;transform:translate(-50%,-50%) scale(.82)}50%{opacity:1;transform:translate(-50%,-50%) scale(1.18)}}
+@keyframes pCrack{0%,100%{opacity:.15;transform:translate(-50%,-50%) rotate(-8deg) scaleX(.35)}50%{opacity:.95;transform:translate(-50%,-50%) rotate(5deg) scaleX(1)}}
+@keyframes pMist{0%,100%{opacity:.15;transform:translate(-50%,12px) scale(.7)}50%{opacity:.8;transform:translate(-50%,-28px) scale(1.25)}}
+@keyframes pParticle{0%{opacity:0;transform:translateY(0) scale(.4)}15%{opacity:.9}100%{opacity:0;transform:translateY(-48vh) translateX(22px) scale(0)}}
+@media(prefers-reduced-motion:reduce){#project-intro *,#buried-blue-light *{animation-duration:12s!important}}
+
 </style>
 <!-- v45: photo preload guard + layered LV.1 opening poses -->
 
@@ -793,6 +826,30 @@
 </style>
 </head>
 <body>
+
+<!-- 빛나고 밝은 프로젝트 시작 화면 -->
+<div id="project-intro" aria-label="빛나고 밝은 프로젝트 인트로"><div class="intro-horizon"></div><div class="intro-core"></div><div class="intro-word">빛나고 밝은 프로젝트</div></div>
+<section id="project-title-screen" aria-label="프로젝트 타이틀 화면"><div class="project-screen-inner">
+<div class="project-eyebrow">GWANGMYEONG · MEMORY · LIGHT</div>
+<h1 class="project-main-title">빛나고 밝은<br>프로젝트</h1>
+<p class="project-subtitle">땅속에 잠든 빛의 파편을 따라<br>도시가 간직한 기억을 발견하는 여정</p>
+<button class="project-screen-button" type="button" onclick="startBrightProject()">여정 시작하기</button>
+<button class="project-screen-button" type="button" onclick="openProjectEpilogue()">에필로그 선택</button>
+</div></section>
+<section id="project-epilogue" aria-label="에필로그 선택 화면"><div class="project-screen-inner">
+<div class="project-eyebrow">AFTER THE DISCOVERY</div><h2 class="project-main-title" style="font-size:clamp(26px,5vw,46px)">어떤 기억을 마주할까요?</h2>
+<p class="project-subtitle">여정의 끝에서 펼쳐질 기억의 방향을 선택해 주세요.</p>
+<button class="epilogue-choice selected" type="button" onclick="selectProjectEpilogue(this,'memory')">01 · 사라진 풍경의 기억</button>
+<button class="epilogue-choice" type="button" onclick="selectProjectEpilogue(this,'light')">02 · 땅속에서 깨어난 빛</button>
+<button class="epilogue-choice" type="button" onclick="selectProjectEpilogue(this,'return')">03 · 다시 현재의 도시로</button>
+<p id="epilogue-description">시간캡슐 속 오래된 사진을 통해 사라진 장소의 풍경을 만납니다.</p>
+<button class="project-screen-button" type="button" onclick="startBrightProject()">선택하고 지도 열기</button>
+<button class="project-screen-button" type="button" onclick="backToProjectTitle()">타이틀로 돌아가기</button>
+</div></section>
+<div id="buried-blue-light" aria-hidden="true"><div class="ground-glow"></div><div class="ground-crack"></div><div class="mist"></div>
+<i class="particle" style="--x:43%;--duration:5.4s;--delay:-1s"></i><i class="particle" style="--x:48%;--duration:6.2s;--delay:-3s"></i><i class="particle" style="--x:54%;--duration:4.8s;--delay:-2s"></i><i class="particle" style="--x:58%;--duration:5.8s;--delay:-4s"></i><i class="particle" style="--x:39%;--duration:6.5s;--delay:-2.5s"></i></div>
+
+
 
     <div id="film-placement-status" style="display:none;position:fixed;z-index:2147483647;left:12px;right:12px;top:76px;padding:12px 14px;border:2px solid #55dcff;border-radius:12px;background:rgba(5,15,35,.97);color:#fff;font: bold 13px/1.5 sans-serif;box-shadow:0 4px 20px #0008;pointer-events:none;white-space:pre-line"></div>
     <div id="film-data-diagnostic" style="display:none;position:fixed;z-index:2147483647;left:12px;top:88px;max-width:calc(100vw - 24px);padding:12px 15px;border:2px solid #55dcff;border-radius:12px;background:rgba(5,15,35,.97);color:#fff;font: bold 13px/1.65 sans-serif;box-shadow:0 4px 20px #0008;pointer-events:none;white-space:pre-line"></div>
@@ -958,6 +1015,17 @@
     <script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/0.152.2/three.min.js"></script>
     
     <script>
+
+// 시작 화면은 기존 지도/Firebase 초기화와 독립적으로 동작합니다.
+let selectedProjectEpilogue = 'memory';
+function showProjectTitle(){const intro=document.getElementById('project-intro');if(intro)intro.style.display='none';const title=document.getElementById('project-title-screen');if(title)title.style.display='flex';}
+function startBrightProject(){['project-intro','project-title-screen','project-epilogue'].forEach(id=>{const el=document.getElementById(id);if(el)el.style.display='none';});const glow=document.getElementById('buried-blue-light');if(glow)glow.style.display='block';document.body.classList.add('bright-project-started');}
+function openProjectEpilogue(){document.getElementById('project-title-screen').style.display='none';document.getElementById('project-epilogue').style.display='flex';}
+function backToProjectTitle(){document.getElementById('project-epilogue').style.display='none';document.getElementById('project-title-screen').style.display='flex';}
+function selectProjectEpilogue(button,key){selectedProjectEpilogue=key;document.querySelectorAll('.epilogue-choice').forEach(el=>el.classList.remove('selected'));button.classList.add('selected');const d={memory:'시간캡슐 속 오래된 사진을 통해 사라진 장소의 풍경을 만납니다.',light:'땅속에서 깨어난 푸른빛의 흔적을 따라 기억의 근원을 탐색합니다.',return:'발견한 기억을 현재의 광명시 지도 위에 겹쳐 바라봅니다.'};document.getElementById('epilogue-description').textContent=d[key]||d.memory;}
+window.addEventListener('load',()=>window.setTimeout(showProjectTitle,4000));
+
+
         const firebaseConfig = {
             apiKey: "AIzaSyAjH7abrM1-0a7OG1KdSsIlIAJmR_b3ypw",
             authDomain: "time-capsule-e8725.firebaseapp.com",
