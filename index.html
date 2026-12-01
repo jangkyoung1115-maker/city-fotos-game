@@ -1123,6 +1123,25 @@ body.bright-project-started #map{visibility:visible!important}
 }
 </style>
 
+
+<style id="v43-user-approved-opening-position">
+/* Match the user's confirmed opening reference. Keep the city label and pin inside the blue boundary, shifted left. */
+html body #project-title-screen .mobile-city-marker{
+  left:41.5% !important;
+  top:53.8% !important;
+  transform:translateX(-50%) !important;
+}
+/* Preserve the full portrait composition on the title card. */
+html body #project-title-screen .project-title-still{
+  width:100% !important; height:100% !important;
+  object-fit:cover !important; object-position:center center !important;
+}
+html body #project-intro .intro-video{
+  width:100vw !important; height:100dvh !important;
+  object-fit:contain !important; object-position:center center !important;
+}
+</style>
+
 </head>
 <body>
 
@@ -3490,6 +3509,38 @@ function startBrightProjectGame(){
     try{if(typeof map!=='undefined'&&map&&typeof map.resize==='function')map.resize();}catch(e){}
     window.dispatchEvent(new Event('resize'));
   },500);
+}
+</script>
+
+
+<script id="v43-gif-playback-reliability">
+// Start the embedded nine-frame GIF and begin the title transition only after its image loads.
+function playProjectIntro(){
+  const intro=document.getElementById('project-intro');
+  const title=document.getElementById('project-title-screen');
+  const img=document.getElementById('project-intro-gif');
+  if(title){title.style.display='none';title.setAttribute('aria-hidden','true');}
+  if(intro){intro.style.display='flex';intro.setAttribute('aria-hidden','false');}
+  window.clearTimeout(window.__brightIntroTimer);
+  if(!img){window.__brightIntroTimer=window.setTimeout(showProjectTitle,3660);return;}
+  const src=img.getAttribute('data-original-src') || img.getAttribute('src');
+  let started=false;
+  const beginTransitionTimer=()=>{
+    if(started)return; started=true;
+    img.style.visibility='visible';
+    window.clearTimeout(window.__brightIntroTimer);
+    // Nine frames: eight 320ms frames and a 1,100ms final hold.
+    window.__brightIntroTimer=window.setTimeout(showProjectTitle,3660);
+  };
+  img.loading='eager';
+  img.decoding='async';
+  img.style.visibility='hidden';
+  img.onload=beginTransitionTimer;
+  img.onerror=()=>{img.style.visibility='visible';window.__brightIntroTimer=window.setTimeout(showProjectTitle,5000);};
+  img.removeAttribute('src');
+  requestAnimationFrame(()=>{img.setAttribute('src',src);});
+  // Safety fallback for mobile browsers that suppress a load event for cached data URLs.
+  window.setTimeout(beginTransitionTimer,1200);
 }
 </script>
 
