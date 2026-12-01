@@ -1095,6 +1095,34 @@ body.bright-project-started #map{visibility:visible!important}
 @media(max-height:700px){#story-screen .story-copy{top:4%!important}#story-screen .story-copy p{font-size:12px!important;margin-top:6px!important}#story-screen .story-action{min-height:52px!important}}
 </style>
 
+
+<style id="v42-mobile-story-and-intro-fix">
+/* v42: remove the legacy opaque mask that hid the lower part of the story artwork */
+#story-screen::after{display:none!important;content:none!important}
+#story-screen .story-screen-art{
+  position:absolute!important;inset:0!important;
+  display:block!important;width:100%!important;height:100%!important;
+  max-width:none!important;max-height:none!important;
+  object-fit:cover!important;object-position:center center!important;
+  z-index:0!important;background:#020817!important;
+}
+#story-screen::before{z-index:1!important;pointer-events:none!important}
+#story-screen .story-copy{z-index:3!important}
+#story-screen .story-actions{z-index:4!important}
+/* Put the Gwangmyeong label and pin farther left, inside the existing blue boundary */
+#project-title-screen .mobile-city-marker{
+  left:43.5%!important;
+  top:53.8%!important;
+  transform:translateX(-50%)!important;
+}
+/* Keep the original 9-frame intro GIF fully visible on mobile */
+#project-intro .intro-video{
+  display:block!important;
+  width:100vw!important;height:100dvh!important;
+  object-fit:contain!important;object-position:center center!important;
+}
+</style>
+
 </head>
 <body>
 
@@ -1320,12 +1348,20 @@ function playProjectIntro(){
   if(title) title.style.display='none';
   if(intro) intro.style.display='flex';
   const img=document.getElementById('project-intro-gif');
+  window.clearTimeout(window.__brightIntroTimer);
   if(img){
     const src=img.getAttribute('src');
+    img.loading='eager';
+    img.decoding='async';
+    img.style.visibility='hidden';
+    // Reassign on the next frame so mobile browsers restart the animated GIF.
     img.removeAttribute('src');
-    img.setAttribute('src',src);
+    requestAnimationFrame(()=>{
+      img.setAttribute('src',src);
+      img.style.visibility='visible';
+    });
   }
-  window.clearTimeout(window.__brightIntroTimer);
+  // The embedded 9-frame GIF runs for 3,660 ms in total.
   window.__brightIntroTimer=window.setTimeout(showProjectTitle,3660);
 }
 function startBrightProject(){['project-intro','project-title-screen','project-epilogue'].forEach(id=>{const el=document.getElementById(id);if(el)el.style.display='none';});const story=document.getElementById('story-screen');if(story)story.style.display='flex';}
