@@ -3663,5 +3663,67 @@ function startBrightProjectGame(){
 })();
 </script>
 
+
+<style id="intro-reveal-final-override">
+/* Final override: reveal copy and CTA on the same frozen intro GIF frame. */
+html body #project-intro .mobile-title-copy{
+  display:block!important; visibility:visible!important; opacity:0!important;
+  transform:translateY(18px)!important;
+  transition:opacity .85s ease, transform .85s cubic-bezier(.2,.7,.2,1)!important;
+}
+html body #project-intro.intro-title-revealed .mobile-title-copy{
+  display:block!important; visibility:visible!important; opacity:1!important;
+  transform:translateY(0)!important;
+}
+html body #project-intro .project-start-hotspot{
+  display:flex!important; visibility:visible!important; pointer-events:auto!important;
+  opacity:0!important; transform:translate(-50%,18px)!important;
+  transition:opacity .85s ease .35s, transform .85s cubic-bezier(.2,.7,.2,1) .35s!important;
+}
+html body #project-intro.intro-title-revealed .project-start-hotspot{
+  opacity:1!important; transform:translate(-50%,0)!important;
+}
+html body #project-title-screen{display:none!important; visibility:hidden!important;}
+</style>
+<script id="intro-reveal-final-controller">
+(function(){
+  const DURATION = 4320; // 8 × 390ms + final-frame hold
+  function revealOnFrozenFrame(){
+    const intro=document.getElementById('project-intro');
+    const title=document.getElementById('project-title-screen');
+    if(title){title.style.display='none';title.setAttribute('aria-hidden','true');}
+    if(!intro) return;
+    intro.style.display='flex';
+    intro.setAttribute('aria-hidden','false');
+    // The GIF has completed naturally; do not replace its src or swap backgrounds.
+    intro.classList.add('intro-title-revealed');
+  }
+  function beginIntro(){
+    const intro=document.getElementById('project-intro');
+    const title=document.getElementById('project-title-screen');
+    const img=document.getElementById('project-intro-gif');
+    window.clearTimeout(window.__brightIntroTimer);
+    if(title){title.style.display='none';title.setAttribute('aria-hidden','true');}
+    if(!intro) return;
+    intro.classList.remove('intro-title-revealed');
+    intro.style.display='flex';
+    intro.setAttribute('aria-hidden','false');
+    if(img){img.style.display='block';img.style.visibility='visible';img.loading='eager';}
+    window.__brightIntroTimer=window.setTimeout(revealOnFrozenFrame,DURATION);
+  }
+  window.showProjectTitle=revealOnFrozenFrame;
+  window.playProjectIntro=beginIntro;
+  // Keep legacy inline/global calls pointed at the corrected controller.
+  window.startBrightProject=window.startBrightProject || function(){
+    const intro=document.getElementById('project-intro');
+    if(intro) intro.style.display='none';
+    const story=document.getElementById('story-screen');
+    if(story) story.style.display='flex';
+  };
+  if(document.readyState==='loading') document.addEventListener('DOMContentLoaded',beginIntro,{once:true});
+  else beginIntro();
+})();
+</script>
+
 </body>
 </html>
