@@ -1313,6 +1313,69 @@ html body #project-intro .project-start-hotspot{z-index:5!important}
 @media(prefers-reduced-motion:reduce){html body #project-intro.intro-light-active .intro-light-layer::before,html body #project-intro.intro-light-active .intro-light-layer::after{animation:none!important;opacity:.72!important;transform:translate(-50%,-50%) scale(1)!important}}
 </style>
 
+
+<style id="intro-light-and-type-final-fix-20261201">
+/* The light layer was present but its activation class was never applied. */
+html body #project-intro .intro-light-layer{
+  z-index:1!important;
+  opacity:0!important;
+  pointer-events:none!important;
+}
+html body #project-intro.intro-light-active .intro-light-layer{
+  opacity:1!important;
+}
+html body #project-intro .intro-light-layer::before{
+  left:50%!important; top:62%!important;
+  width:88vmin!important; height:88vmin!important;
+  background:radial-gradient(circle,
+    rgba(255,255,255,.99) 0%,
+    rgba(186,239,255,.94) 5%,
+    rgba(72,183,255,.72) 15%,
+    rgba(23,119,255,.34) 32%,
+    rgba(20,111,255,.10) 52%,
+    transparent 72%)!important;
+  filter:blur(8px)!important;
+}
+html body #project-intro .intro-light-layer::after{
+  left:50%!important; top:62%!important;
+  width:150vmax!important; height:150vmax!important;
+  background:repeating-conic-gradient(
+    from -8deg,
+    rgba(99,190,255,0) 0deg 8deg,
+    rgba(107,197,255,.22) 8.5deg 10deg,
+    rgba(99,190,255,0) 10.5deg 19deg
+  )!important;
+  filter:blur(10px)!important;
+}
+html body #project-intro .mobile-title-eyebrow{
+  top:6.8%!important;
+  left:4%!important; right:4%!important;
+  font-size:clamp(13px,3.5vw,17px)!important;
+  letter-spacing:.14em!important;
+  line-height:1.45!important;
+}
+html body #project-intro .intro-korean-wordmark{
+  top:15.1%!important;
+}
+html body #project-intro .mobile-title-english{
+  top:28.8%!important;
+}
+html body #project-intro .mobile-title-copy p{
+  top:35.0%!important;
+  left:4%!important; right:4%!important;
+  font-size:clamp(10px,2.75vw,13px)!important;
+  line-height:1.4!important;
+  white-space:nowrap!important;
+}
+html body #project-intro .project-start-hotspot{
+  width:min(66vw,300px)!important;
+  min-height:62px!important;
+}
+@media(max-width:390px){
+  html body #project-intro .mobile-title-copy p{font-size:10px!important}
+}
+</style>
+
 </head>
 <body>
 
@@ -1547,10 +1610,12 @@ function playProjectIntro(){
   if(title) title.style.display='none';
   if(intro){
     intro.style.display='flex';
-    intro.classList.remove('intro-title-revealed');
+    intro.classList.remove('intro-title-revealed','intro-light-active');
+    // Restart only the CSS light layer; keep the background image untouched
+    // to avoid the flash caused by reassigning its data URL.
+    void intro.offsetWidth;
+    requestAnimationFrame(()=>intro.classList.add('intro-light-active'));
   }
-  // GIF is single-play (9 frames, total 4,320 ms); do not clear/reassign src,
-  // which caused the brief flash on mobile browsers.
   window.clearTimeout(window.__brightIntroTimer);
   window.__brightIntroTimer=window.setTimeout(showProjectTitle,4320);
 }
