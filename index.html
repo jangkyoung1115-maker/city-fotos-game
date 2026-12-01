@@ -1196,6 +1196,62 @@ html body #project-title-screen{display:none!important}
 }
 </style>
 
+
+<style id="v44-final-overlay-position-and-button-design">
+/* Final mobile intro typography and CTA: all elements stay over the same frozen GIF frame. */
+html body #project-intro .mobile-title-copy{z-index:20!important;pointer-events:none!important;}
+html body #project-intro .mobile-title-eyebrow{
+  top:13.2%!important; left:4%!important; right:4%!important;
+  font-size:clamp(15px,4.1vw,20px)!important; letter-spacing:.13em!important;
+  line-height:1.5!important; text-shadow:0 2px 12px rgba(0,0,0,.8)!important;
+}
+html body #project-intro .mobile-title-english{
+  top:31.5%!important; left:3%!important; right:3%!important;
+  font-size:clamp(11px,3.2vw,16px)!important; letter-spacing:.20em!important;
+  line-height:1.5!important; text-shadow:0 2px 12px rgba(0,0,0,.85)!important;
+}
+html body #project-intro .mobile-title-copy p{
+  top:36.2%!important; left:5%!important; right:5%!important;
+  font-size:clamp(16px,4.25vw,20px)!important; line-height:1.65!important;
+  letter-spacing:.005em!important; text-shadow:0 2px 12px rgba(0,0,0,.9)!important;
+}
+html body #project-intro .project-start-hotspot{
+  position:absolute!important; display:flex!important; flex-direction:row!important;
+  align-items:center!important; justify-content:center!important; gap:13px!important;
+  left:50%!important; right:auto!important; bottom:max(7.5%, env(safe-area-inset-bottom) + 18px)!important;
+  transform:translate(-50%,18px)!important; opacity:0;
+  width:min(78vw,360px)!important; min-width:0!important; min-height:72px!important;
+  margin:0!important; padding:15px 28px!important; box-sizing:border-box!important;
+  border:1.5px solid rgba(119,218,255,.95)!important; border-radius:999px!important;
+  background:linear-gradient(110deg,rgba(0,28,67,.91),rgba(0,76,142,.88),rgba(0,31,76,.93))!important;
+  color:#fff!important; font-family:'Apple SD Gothic Neo','Malgun Gothic',sans-serif!important;
+  font-size:clamp(19px,5vw,23px)!important; font-weight:700!important;
+  letter-spacing:.12em!important; line-height:1.2!important;
+  box-shadow:0 0 14px rgba(0,174,255,.78),0 0 32px rgba(0,123,255,.38),inset 0 0 18px rgba(120,218,255,.22)!important;
+  cursor:pointer!important; z-index:25!important;
+  -webkit-appearance:none!important; appearance:none!important;
+  transition:opacity .8s ease .45s,transform .8s cubic-bezier(.2,.7,.2,1) .45s,box-shadow .25s ease!important;
+}
+html body #project-intro .project-start-hotspot .start-arrow{
+  display:inline-flex!important; align-items:center!important; justify-content:center!important;
+  width:27px!important; height:27px!important; font-size:17px!important; line-height:1!important;
+  color:#dff7ff!important; text-shadow:0 0 10px #24baff!important;
+}
+html body #project-intro .project-start-hotspot small{display:none!important;}
+html body #project-intro.intro-title-revealed .project-start-hotspot{
+  opacity:1!important; transform:translate(-50%,0)!important;
+}
+html body #project-intro .project-start-hotspot:active{
+  box-shadow:0 0 20px rgba(0,190,255,.95),inset 0 0 22px rgba(120,218,255,.34)!important;
+}
+@media(max-width:600px){
+ html body #project-intro .mobile-title-eyebrow{top:13.2%!important}
+ html body #project-intro .mobile-title-english{top:31.5%!important}
+ html body #project-intro .mobile-title-copy p{top:36.2%!important;left:5%!important;right:5%!important}
+ html body #project-intro .project-start-hotspot{width:min(80vw,360px)!important;min-height:68px!important;bottom:max(7.5%,env(safe-area-inset-bottom) + 18px)!important}
+}
+</style>
+
 </head>
 <body>
 
@@ -3664,64 +3720,24 @@ function startBrightProjectGame(){
 </script>
 
 
-<style id="intro-reveal-final-override">
-/* Final override: reveal copy and CTA on the same frozen intro GIF frame. */
-html body #project-intro .mobile-title-copy{
-  display:block!important; visibility:visible!important; opacity:0!important;
-  transform:translateY(18px)!important;
-  transition:opacity .85s ease, transform .85s cubic-bezier(.2,.7,.2,1)!important;
-}
-html body #project-intro.intro-title-revealed .mobile-title-copy{
-  display:block!important; visibility:visible!important; opacity:1!important;
-  transform:translateY(0)!important;
-}
-html body #project-intro .project-start-hotspot{
-  display:flex!important; visibility:visible!important; pointer-events:auto!important;
-  opacity:0!important; transform:translate(-50%,18px)!important;
-  transition:opacity .85s ease .35s, transform .85s cubic-bezier(.2,.7,.2,1) .35s!important;
-}
-html body #project-intro.intro-title-revealed .project-start-hotspot{
-  opacity:1!important; transform:translate(-50%,0)!important;
-}
-html body #project-title-screen{display:none!important; visibility:hidden!important;}
-</style>
-<script id="intro-reveal-final-controller">
+<script id="v44-intro-overlay-controller">
 (function(){
-  const DURATION = 4320; // 8 × 390ms + final-frame hold
-  function revealOnFrozenFrame(){
+  const reveal=function(){
     const intro=document.getElementById('project-intro');
     const title=document.getElementById('project-title-screen');
     if(title){title.style.display='none';title.setAttribute('aria-hidden','true');}
-    if(!intro) return;
-    intro.style.display='flex';
-    intro.setAttribute('aria-hidden','false');
-    // The GIF has completed naturally; do not replace its src or swap backgrounds.
-    intro.classList.add('intro-title-revealed');
-  }
-  function beginIntro(){
-    const intro=document.getElementById('project-intro');
-    const title=document.getElementById('project-title-screen');
-    const img=document.getElementById('project-intro-gif');
-    window.clearTimeout(window.__brightIntroTimer);
-    if(title){title.style.display='none';title.setAttribute('aria-hidden','true');}
-    if(!intro) return;
-    intro.classList.remove('intro-title-revealed');
-    intro.style.display='flex';
-    intro.setAttribute('aria-hidden','false');
-    if(img){img.style.display='block';img.style.visibility='visible';img.loading='eager';}
-    window.__brightIntroTimer=window.setTimeout(revealOnFrozenFrame,DURATION);
-  }
-  window.showProjectTitle=revealOnFrozenFrame;
-  window.playProjectIntro=beginIntro;
-  // Keep legacy inline/global calls pointed at the corrected controller.
-  window.startBrightProject=window.startBrightProject || function(){
-    const intro=document.getElementById('project-intro');
-    if(intro) intro.style.display='none';
-    const story=document.getElementById('story-screen');
-    if(story) story.style.display='flex';
+    if(intro){intro.style.display='flex';intro.setAttribute('aria-hidden','false');intro.classList.add('intro-title-revealed');}
   };
-  if(document.readyState==='loading') document.addEventListener('DOMContentLoaded',beginIntro,{once:true});
-  else beginIntro();
+  window.showProjectTitle=reveal;
+  window.playProjectIntro=function(){
+    const intro=document.getElementById('project-intro');
+    const title=document.getElementById('project-title-screen');
+    if(title){title.style.display='none';title.setAttribute('aria-hidden','true');}
+    if(intro){intro.style.display='flex';intro.setAttribute('aria-hidden','false');intro.classList.remove('intro-title-revealed');}
+    window.clearTimeout(window.__brightIntroTimer);
+    window.__brightIntroTimer=window.setTimeout(reveal,4320);
+  };
+  // The existing button's inline startBrightProject() handler is preserved.
 })();
 </script>
 
