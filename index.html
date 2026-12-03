@@ -3776,7 +3776,7 @@ function startBrightProjectGame(){
   #project-title-screen .mobile-title-eyebrow{animation-delay:.18s!important;}
   #project-title-screen .mobile-title-english{animation-delay:.38s!important;}
   #project-title-screen .mobile-title-copy p{animation-delay:.58s!important;}
-  #project-title-screen .project-start-hotspot{animation-delay:.78s!important;}
+  #project-title-screen .project-start-hotspot{animation-delay:.18s!important;}
 </style>
 <script id="same-frame-title-overlay-fix-script">
 (function(){
@@ -3902,6 +3902,14 @@ function startBrightProjectGame(){
   }
 })();
 </script>
+
+
+<style id="start-button-sync-with-project-eyebrow">
+  #project-title-screen .project-start-hotspot {
+    animation-delay:.18s!important;
+    transition-delay:0s!important;
+  }
+</style>
 
 </body>
 </html>
