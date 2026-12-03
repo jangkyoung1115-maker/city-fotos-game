@@ -3538,6 +3538,13 @@ window.addEventListener('DOMContentLoaded',()=>{playProjectIntro();});
                 saveButton.disabled = alreadySaved;
                 saveButton.textContent = alreadySaved ? '✓ 사진첩에 저장됨' : '📚 사진첩에 저장';
             }
+            // 이미 발견한 타임캡슐의 지도 흔적을 다시 눌러도
+            // 해당 캡슐의 기억 작성·열람 기능을 사용할 수 있도록 연결합니다.
+            const memoryButton = document.getElementById('detail-memory-record-btn');
+            if (memoryButton) {
+                memoryButton.style.display = 'block';
+                memoryButton.textContent = '✍ 이 장소에 기억 남기기 · 기록 보기';
+            }
             document.getElementById('photo-detail-modal').style.display = 'block';
         }
 
