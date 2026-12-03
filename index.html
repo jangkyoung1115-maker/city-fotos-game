@@ -3940,9 +3940,19 @@ function startBrightProjectGame(){
 #bright-auth-overlay .auth-divider:before,#bright-auth-overlay .auth-divider:after{content:'';height:1px;flex:1;background:rgba(255,255,255,.17)}
 #bright-auth-overlay #bright-auth-message{min-height:20px;margin:12px 0 0;color:#ffd1a8;font-size:12px;line-height:1.5;text-align:center}
 #bright-auth-overlay .auth-privacy{margin:15px 0 0;color:#90a9c1;font-size:10px;line-height:1.6;text-align:center}
-#bright-auth-account{position:fixed;z-index:15000;right:14px;top:14px;display:none;align-items:center;gap:8px;padding:8px 11px;border:1px solid rgba(160,215,255,.35);border-radius:20px;background:rgba(3,20,39,.86);color:#eff8ff;font:12px sans-serif;backdrop-filter:blur(8px)}
-#bright-auth-account button{border:0;border-radius:13px;padding:5px 9px;background:rgba(255,255,255,.14);color:#fff;font-size:11px;cursor:pointer}
-@media(max-width:480px){#bright-auth-overlay .auth-card{padding:26px 20px 20px}#bright-auth-overlay h2{font-size:22px}}
+#bright-auth-account{position:fixed;z-index:15000;right:14px;top:14px;display:none;align-items:center;gap:8px;padding:8px 13px;border:1px solid rgba(160,215,255,.35);border-radius:22px;background:rgba(3,20,39,.90);color:#eff8ff;font:600 13px sans-serif;backdrop-filter:blur(8px);box-shadow:0 5px 18px rgba(0,0,0,.22)}
+#bright-auth-account button{border:0;border-radius:16px;padding:5px 3px;background:transparent;color:#dff4ff;font-size:13px;font-weight:700;cursor:pointer}
+#bright-mypage{display:none;position:fixed;inset:0;z-index:2147483000;align-items:center;justify-content:center;padding:18px;background:rgba(0,7,20,.72);backdrop-filter:blur(8px);font-family:Arial,'Malgun Gothic',sans-serif}
+#bright-mypage .mypage-card{width:min(92vw,390px);box-sizing:border-box;padding:25px 22px 20px;border:1px solid rgba(145,211,255,.38);border-radius:22px;background:linear-gradient(145deg,#0b1b38,#10102e);color:#f3f8ff;box-shadow:0 18px 55px #0008}
+#bright-mypage h2{margin:0 0 7px;font-size:22px}#bright-mypage .mypage-sub{margin:0 0 20px;color:#a9c2dc;font-size:12px;line-height:1.5}
+#bright-mypage label{display:block;margin:12px 0 6px;color:#c8dff3;font-size:12px;font-weight:700}
+#bright-mypage input{width:100%;box-sizing:border-box;padding:12px 13px;border:1px solid rgba(155,207,255,.35);border-radius:11px;background:#071329;color:#fff;font-size:15px;outline:none}
+#bright-mypage .mypage-email{padding:11px 12px;border-radius:10px;background:rgba(255,255,255,.07);color:#a9bfd5;font-size:12px;overflow-wrap:anywhere}
+#bright-mypage button{width:100%;margin-top:12px;padding:12px;border:0;border-radius:12px;background:linear-gradient(110deg,#1688cf,#4847a5);color:#fff;font-size:14px;font-weight:700;cursor:pointer}
+#bright-mypage button.mypage-secondary{background:rgba(255,255,255,.10);border:1px solid rgba(255,255,255,.15)}
+#bright-mypage button.mypage-logout{background:rgba(150,48,66,.25);border:1px solid rgba(255,135,150,.4);color:#ffcbd2}
+#bright-mypage #bright-mypage-message{min-height:18px;margin-top:9px;color:#ffd1a8;font-size:11px;line-height:1.5}
+@media(max-width:480px){#bright-auth-overlay .auth-card{padding:26px 20px 20px}#bright-auth-overlay h2{font-size:22px}#bright-auth-account{right:10px;top:10px;padding:8px 11px}}
 </style>
 <div id="bright-auth-overlay" role="dialog" aria-modal="true" aria-labelledby="bright-auth-title">
   <div class="auth-card">
@@ -3961,7 +3971,21 @@ function startBrightProjectGame(){
     <p class="auth-privacy">로그인하면 게임 진행 기록과 사진 앨범을 계정에 연결합니다.<br>공개되는 기록은 별도 동의와 운영자 승인 절차를 거칩니다.</p>
   </div>
 </div>
-<div id="bright-auth-account"><span id="bright-auth-account-label"></span><button type="button" id="bright-auth-logout">로그아웃</button></div>
+<div id="bright-auth-account"><button type="button" id="bright-auth-account-open" aria-label="마이페이지 열기"><span aria-hidden="true">◉</span> <span id="bright-auth-account-label">마이페이지</span> <span aria-hidden="true">⌄</span></button></div>
+<div id="bright-mypage" role="dialog" aria-modal="true" aria-labelledby="bright-mypage-title">
+  <div class="mypage-card">
+    <h2 id="bright-mypage-title">마이페이지</h2>
+    <p class="mypage-sub">나의 계정과 프로젝트 활동을 관리합니다.</p>
+    <label for="bright-mypage-nickname">나의 닉네임</label>
+    <input id="bright-mypage-nickname" type="text" maxlength="20" placeholder="사용할 닉네임을 입력하세요">
+    <label>가입 이메일</label>
+    <div class="mypage-email" id="bright-mypage-email"></div>
+    <div id="bright-mypage-message" role="status" aria-live="polite"></div>
+    <button type="button" id="bright-mypage-save">닉네임 저장</button>
+    <button type="button" class="mypage-secondary" id="bright-mypage-close">닫기</button>
+    <button type="button" class="mypage-logout" id="bright-auth-logout">로그아웃</button>
+  </div>
+</div>
 <script id="bright-auth-runtime">
 (function(){
   if(!window.firebase || !firebase.auth || !firebase.firestore){console.error('Firebase Auth SDK를 불러오지 못했습니다.');return;}
@@ -3980,6 +4004,12 @@ function startBrightProjectGame(){
   let syncTimer=null;
   let originalSetItem=localStorage.setItem.bind(localStorage);
   const LOCAL_KEYS=['gwangmyeong_steps','gwangmyeong_meters','gwangmyeong_fragments','gwangmyeong_completed_films','gwangmyeong_films','gwangmyeong_album','gwangmyeong_collected_capsules','gwangmyeong_capsule_memories','gwangmyeong_personal_monuments','gwangmyeong_user_data'];
+  let currentProfile={nickname:''};
+  window.brightDisplayName='';
+  const mypage=document.getElementById('bright-mypage');
+  function showMypage(){if(!window.brightAuthUser)return;document.getElementById('bright-mypage-nickname').value=currentProfile.nickname||'';document.getElementById('bright-mypage-email').textContent=window.brightAuthUser.email||'Google 계정';document.getElementById('bright-mypage-message').textContent='';mypage.style.display='flex';}
+  function closeMypage(){mypage.style.display='none';}
+  async function loadProfile(user){const ref=db.collection('user_profiles').doc(user.uid);const snap=await ref.get();if(snap.exists){currentProfile=snap.data()||{nickname:''};}else{currentProfile={nickname:''};}window.brightDisplayName=currentProfile.nickname||'';return ref;}
   function say(text,isError=true){message.textContent=text||'';message.style.color=isError?'#ffd1a8':'#a9edcf';}
   function setMode(create){createMode=create;submit.textContent=create?'이메일로 회원가입':'이메일로 로그인';passwordInput.autocomplete=create?'new-password':'current-password';toggle.textContent=create?'이미 계정이 있으신가요? 이메일 로그인':'처음 방문하셨나요? 이메일로 회원가입';}
   function show(){overlay.style.display='flex';say('');}
@@ -4008,11 +4038,13 @@ function startBrightProjectGame(){
     window.brightAuthUser=user;
     try{
       const result=await restoreOrMigrate(user.uid);
+      const profileRef=await loadProfile(user);
       cloudSyncEnabled=true;
-      document.getElementById('bright-auth-account-label').textContent=user.displayName||user.email||'로그인됨';
+      document.getElementById('bright-auth-account-label').textContent=currentProfile.nickname||'닉네임 설정';
       document.getElementById('bright-auth-account').style.display='flex';
       say(result==='restored'?'저장된 기록을 불러왔습니다.':'기존 기기 기록을 계정에 연결했습니다.',false);
       hide();
+      if(!currentProfile.nickname){showMypage();document.getElementById('bright-mypage-message').textContent='다른 참여자에게 표시될 닉네임을 먼저 설정해주세요.';}
       if(window.brightAuthPendingStart){window.brightAuthPendingStart=false;startBrightProjectGame();}
       else if(typeof loadUserData==='function'){
         try{loadUserData();}catch(e){console.warn('게임 기록 화면 갱신을 건너뜁니다.',e);}
@@ -4021,11 +4053,12 @@ function startBrightProjectGame(){
     }catch(e){
       console.error('[기록 동기화 오류]',e);
       cloudSyncEnabled=false;
-      document.getElementById('bright-auth-account-label').textContent=user.email||'로그인됨';
+      document.getElementById('bright-auth-account-label').textContent=currentProfile.nickname||'마이페이지';
       document.getElementById('bright-auth-account').style.display='flex';
       show();say('로그인은 되었지만 기록 저장소에 접근하지 못했습니다. Firebase 보안규칙을 확인해야 합니다.');
     }
   }
+
   document.getElementById('bright-google-login').addEventListener('click',async()=>{
     try{say('Google 계정 연결 중...',false);const provider=new firebase.auth.GoogleAuthProvider();provider.setCustomParameters({prompt:'select_account'});await auth.signInWithPopup(provider);}
     catch(e){console.error(e);say(authError(e));}
@@ -4037,7 +4070,23 @@ function startBrightProjectGame(){
   });
   toggle.addEventListener('click',()=>{setMode(!createMode);say('');});
   cancel.addEventListener('click',hide);
-  document.getElementById('bright-auth-logout').addEventListener('click',async()=>{if(!confirm('로그아웃하시겠습니까? 다음 방문 때 다시 로그인해야 합니다.'))return;cloudSyncEnabled=false;await auth.signOut();document.getElementById('bright-auth-account').style.display='none';window.brightAuthUser=null;window.brightAuthPendingStart=false;show();say('로그아웃했습니다.',false);});
+  document.getElementById('bright-auth-account-open').addEventListener('click',showMypage);
+  document.getElementById('bright-mypage-close').addEventListener('click',closeMypage);
+  mypage.addEventListener('click',e=>{if(e.target===mypage)closeMypage();});
+  document.getElementById('bright-mypage-save').addEventListener('click',async()=>{
+    const nickname=document.getElementById('bright-mypage-nickname').value.trim();
+    const status=document.getElementById('bright-mypage-message');
+    if(nickname.length<2){status.textContent='닉네임은 두 글자 이상 입력해주세요.';return;}
+    if(/[\r\n<>]/.test(nickname)){status.textContent='닉네임에 사용할 수 없는 문자가 포함되어 있습니다.';return;}
+    try{
+      await db.collection('user_profiles').doc(window.brightAuthUser.uid).set({nickname,updatedAt:firebase.firestore.FieldValue.serverTimestamp(),email:window.brightAuthUser.email||null},{merge:true});
+      currentProfile.nickname=nickname;window.brightDisplayName=nickname;
+      document.getElementById('bright-auth-account-label').textContent=nickname;
+      status.style.color='#a9edcf';status.textContent='닉네임을 저장했습니다.';
+      setTimeout(closeMypage,650);
+    }catch(e){console.error('[닉네임 저장 실패]',e);status.style.color='#ffd1a8';status.textContent='저장하지 못했습니다. Firestore 보안규칙을 확인해주세요.';}
+  });
+  document.getElementById('bright-auth-logout').addEventListener('click',async()=>{if(!confirm('로그아웃하시겠습니까?'))return;cloudSyncEnabled=false;await auth.signOut();closeMypage();document.getElementById('bright-auth-account').style.display='none';window.brightAuthUser=null;window.brightAuthPendingStart=false;show();say('로그아웃했습니다.',false);});
   function authError(e){const code=e&&e.code||'';const map={'auth/popup-closed-by-user':'Google 로그인 창이 닫혔습니다.','auth/unauthorized-domain':'Firebase 승인된 도메인에 현재 사이트 주소를 추가해야 합니다.','auth/email-already-in-use':'이미 가입된 이메일입니다. 로그인해 주세요.','auth/invalid-email':'이메일 주소를 확인해 주세요.','auth/weak-password':'비밀번호는 6자 이상으로 설정해 주세요.','auth/user-not-found':'등록되지 않은 이메일입니다. 회원가입을 진행해 주세요.','auth/wrong-password':'비밀번호가 올바르지 않습니다.','auth/invalid-credential':'이메일 또는 비밀번호를 확인해 주세요.','auth/network-request-failed':'네트워크 연결을 확인해 주세요.','auth/operation-not-allowed':'Firebase에서 해당 로그인 제공업체가 활성화되어 있는지 확인해 주세요.'};return map[code]||('로그인에 실패했습니다. '+(e&&e.message?e.message:code));}
   auth.setPersistence(firebase.auth.Auth.Persistence.LOCAL).catch(e=>console.warn('로그인 유지 설정 오류',e));
   auth.onAuthStateChanged(async user=>{
