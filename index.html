@@ -1355,13 +1355,35 @@ html body #project-intro .mobile-title-copy p{
  html body #project-intro .mobile-title-copy p{font-size:clamp(12px,3.75vw,15px)!important;}
 }
 </style>
+
+<style id="bright-intro-final-stable-style">
+  html body #project-intro { background:#020711!important; }
+  html body #project-intro #project-intro-gif,
+  html body #project-intro #project-intro-fallback {
+    position:absolute!important; inset:0!important; width:100%!important;
+    height:100%!important; max-width:none!important; max-height:none!important;
+    object-fit:contain!important; object-position:center center!important;
+    background:#020711!important;
+  }
+  html body #project-intro #project-intro-fallback { z-index:1!important; }
+  html body #project-intro .project-start-hotspot {
+    z-index:8!important; opacity:0!important; visibility:hidden!important;
+    pointer-events:none!important; transition:opacity .7s ease!important;
+  }
+  html body #project-intro.intro-title-revealed .project-start-hotspot {
+    opacity:1!important; visibility:visible!important; pointer-events:auto!important;
+  }
+</style>
 </head>
 <body>
 
 <!-- 빛나고 밝은 프로젝트 시작 화면: 사용자가 제공한 원본 GIF 그대로 사용 -->
 <div id="project-intro" aria-label="빛나고 밝은 프로젝트 인트로">
   <img id="project-intro-gif" class="intro-video" alt="빛나고 밝은 도시의 탄생 인트로 애니메이션"
-       src="bright_and_shining_intro_final_text_timing_refined.gif">
+       data-src="./bright_and_shining_intro_final_text_timing_refined.gif">
+  <img id="project-intro-fallback" class="intro-video-fallback"
+       alt="빛나고 밝은 프로젝트 인트로 마지막 화면"
+       src="./bright_and_shining_intro_final_text_timing_refined_fallback.jpg" style="display:none">
   
   <button class="project-start-hotspot" type="button" onclick="startBrightProject()" aria-label="시작하기">
     <span class="start-arrow">▶</span><span>시작하기</span><small>ENTER</small>
@@ -1583,10 +1605,10 @@ function playProjectIntro(){
     intro.style.display='flex';
     intro.classList.remove('intro-title-revealed');
   }
-  // GIF is single-play (9 frames, total 4,320 ms); do not clear/reassign src,
+  // GIF is single-play (36 frames, total 3,000 ms); do not clear/reassign src,
   // which caused the brief flash on mobile browsers.
   window.clearTimeout(window.__brightIntroTimer);
-  window.__brightIntroTimer=window.setTimeout(showProjectTitle,3890);
+  window.__brightIntroTimer=window.setTimeout(showProjectTitle,3000);
 }
 function startBrightProject(){['project-intro','project-title-screen','project-epilogue'].forEach(id=>{const el=document.getElementById(id);if(el)el.style.display='none';});const story=document.getElementById('story-screen');if(story)story.style.display='flex';}
 function startBrightProjectGame(){
@@ -1617,7 +1639,7 @@ function startBrightProjectGame(){
 function openProjectEpilogue(){document.getElementById('project-title-screen').style.display='none';document.getElementById('project-epilogue').style.display='flex';}
 function backToProjectTitle(){document.getElementById('project-epilogue').style.display='none';const story=document.getElementById('story-screen');if(story)story.style.display='flex';else document.getElementById('project-title-screen').style.display='flex';}
 function selectProjectEpilogue(button,key){selectedProjectEpilogue=key;document.querySelectorAll('.epilogue-choice').forEach(el=>el.classList.remove('selected'));button.classList.add('selected');const d={memory:'시간캡슐 속 오래된 사진을 통해 사라진 장소의 풍경을 만납니다.',light:'땅속에서 깨어난 푸른빛의 흔적을 따라 기억의 근원을 탐색합니다.',return:'발견한 기억을 현재의 광명시 지도 위에 겹쳐 바라봅니다.'};document.getElementById('epilogue-description').textContent=d[key]||d.memory;}
-window.addEventListener('DOMContentLoaded',()=>{playProjectIntro();});
+// Intro playback is controlled once by the unified controller at the end of this document.
 
 
         const firebaseConfig = {
@@ -3819,33 +3841,14 @@ function startBrightProjectGame(){
     if(title){title.style.display='none';title.setAttribute('aria-hidden','true');}
     if(intro){intro.style.display='flex';intro.setAttribute('aria-hidden','false');}
     if(img){img.style.visibility='visible';img.loading='eager';}
-    // 8 fast frames (390ms each) + 1.2s final frame hold.
-    window.__brightIntroTimer=window.setTimeout(window.showProjectTitle,3890);
+    // GIF and title transition use the optimized 3-second timing.
+    window.__brightIntroTimer=window.setTimeout(window.showProjectTitle,3000);
   };
 })();
 </script>
 
 
-<script id="v44-intro-overlay-controller">
-(function(){
-  const reveal=function(){
-    const intro=document.getElementById('project-intro');
-    const title=document.getElementById('project-title-screen');
-    if(title){title.style.display='none';title.setAttribute('aria-hidden','true');}
-    if(intro){intro.style.display='flex';intro.setAttribute('aria-hidden','false');intro.classList.add('intro-title-revealed');}
-  };
-  window.showProjectTitle=reveal;
-  window.playProjectIntro=function(){
-    const intro=document.getElementById('project-intro');
-    const title=document.getElementById('project-title-screen');
-    if(title){title.style.display='none';title.setAttribute('aria-hidden','true');}
-    if(intro){intro.style.display='flex';intro.setAttribute('aria-hidden','false');intro.classList.remove('intro-title-revealed');}
-    window.clearTimeout(window.__brightIntroTimer);
-    window.__brightIntroTimer=window.setTimeout(reveal,3890);
-  };
-  // The existing button's inline startBrightProject() handler is preserved.
-})();
-</script>
+
 
 
 
@@ -3881,37 +3884,7 @@ function startBrightProjectGame(){
   visibility:visible!important;
 }
 </style>
-<script id="final-sequence-one-shot-controller">
-(function(){
-  const PLAY_ONCE_MS = 3890;
-  function playOnce(){
-    const intro=document.getElementById('project-intro');
-    const title=document.getElementById('project-title-screen');
-    const img=document.getElementById('project-intro-gif');
-    if(!intro || !img) return;
-    if(title){title.style.display='none';title.setAttribute('aria-hidden','true');}
-    intro.style.display='flex';
-    intro.setAttribute('aria-hidden','false');
-    intro.classList.remove('intro-title-revealed');
-    window.clearTimeout(window.__brightIntroTimer);
-    // Restart from frame one; the GIF itself has no loop extension.
-    const src=img.getAttribute('src');
-    img.src='';
-    void img.offsetWidth;
-    img.src=src;
-    window.__brightIntroTimer=window.setTimeout(function(){
-      // At this point the one-shot GIF has ended and its final title frame is frozen.
-      intro.classList.add('intro-title-revealed');
-    }, PLAY_ONCE_MS);
-  }
-  window.playProjectIntro = playOnce;
-  if(document.readyState==='loading'){
-    document.addEventListener('DOMContentLoaded',playOnce,{once:true});
-  }else{
-    playOnce();
-  }
-})();
-</script>
+
 
 
 <style id="start-button-sync-with-project-eyebrow">
@@ -4295,68 +4268,110 @@ function startBrightProjectGame(){
 <style id="bright-intro-stable-controller-style">
   #project-intro-gif { display:block; max-width:100%; height:auto; }
 </style>
-<script id="bright-intro-stable-controller-v2">
+
+
+
+<script id="bright-intro-single-controller">
 (function(){
-  const DURATION_MS = 3890;
-  const LOAD_FAILSAFE_MS = 12000;
-  let started = false;
-  let finished = false;
-  let loadWatchdog = null;
-  let revealTimer = null;
-  function revealTitle(){
+  'use strict';
+  var TOTAL_GIF_MS = 3000; // optimized from the supplied 36-frame GIF to 3 seconds
+  var started = false;
+  var finished = false;
+  var timer = null;
+
+  function revealFinalFrame(){
     if(finished) return;
     finished = true;
-    clearTimeout(revealTimer);
-    const intro = document.getElementById('project-intro');
-    const title = document.getElementById('project-title-screen');
-    if(title){ title.style.display='none'; title.setAttribute('aria-hidden','true'); }
+    if(timer) { clearTimeout(timer); timer = null; }
+    var intro = document.getElementById('project-intro');
+    var gif = document.getElementById('project-intro-gif');
+    var fallback = document.getElementById('project-intro-fallback');
+    // Freeze the animation on its supplied final still at the 3-second mark.
+    if(gif) gif.style.display = 'none';
+    if(fallback){
+      fallback.style.display = 'block';
+      fallback.style.visibility = 'visible';
+    }
     if(intro){
-      intro.style.display='flex';
+      intro.style.display = 'flex';
       intro.setAttribute('aria-hidden','false');
       intro.classList.add('intro-title-revealed');
     }
   }
-  function beginAfterImageReady(img){
+
+  function showFallback(){
+    var gif = document.getElementById('project-intro-gif');
+    var fallback = document.getElementById('project-intro-fallback');
+    if(gif) gif.style.display = 'none';
+    if(fallback){
+      fallback.style.display = 'block';
+      fallback.style.visibility = 'visible';
+    }
+    // The fallback is the exact final frame of the supplied animation.
+    revealFinalFrame();
+  }
+
+  function startPlayback(){
     if(started || finished) return;
     started = true;
-    clearTimeout(loadWatchdog);
-    // Do not clear/reassign img.src: that restarted the large GIF and caused race conditions.
-    img.style.visibility='visible';
-    revealTimer = setTimeout(revealTitle, DURATION_MS);
+    var gif = document.getElementById('project-intro-gif');
+    if(!gif || !gif.naturalWidth){
+      showFallback();
+      return;
+    }
+    gif.style.display = 'block';
+    gif.style.visibility = 'visible';
+    timer = setTimeout(revealFinalFrame, TOTAL_GIF_MS);
   }
-  function playStableIntro(){
-    const intro=document.getElementById('project-intro');
-    const title=document.getElementById('project-title-screen');
-    const img=document.getElementById('project-intro-gif');
-    if(!intro || !img) return;
-    started=false; finished=false;
-    clearTimeout(window.__brightIntroTimer);
-    clearTimeout(loadWatchdog);
-    clearTimeout(revealTimer);
-    if(title){title.style.display='none';title.setAttribute('aria-hidden','true');}
-    intro.style.display='flex';
+
+  function init(){
+    var intro = document.getElementById('project-intro');
+    var gif = document.getElementById('project-intro-gif');
+    var title = document.getElementById('project-title-screen');
+    if(!intro || !gif) return;
+
+    if(title){
+      title.style.display = 'none';
+      title.setAttribute('aria-hidden','true');
+    }
+    intro.style.display = 'flex';
     intro.setAttribute('aria-hidden','false');
     intro.classList.remove('intro-title-revealed');
-    img.loading='eager';
-    img.style.visibility='visible';
-    if(img.complete && img.naturalWidth>0){
-      beginAfterImageReady(img);
-    }else{
-      img.addEventListener('load',function onLoad(){img.removeEventListener('error',onError);beginAfterImageReady(img);},{once:true});
-      function onError(){img.removeEventListener('load',onLoad);revealTitle();}
-      img.addEventListener('error',onError,{once:true});
-      loadWatchdog=setTimeout(function(){
-        // A stalled image must not trap the visitor on a blank/intermediate frame.
-        if(!started) revealTitle();
-      },LOAD_FAILSAFE_MS);
+
+    // Attach listeners before requesting the 21.6 MB GIF. This prevents a missed
+    // cached/fast load event and starts the one-shot animation only once.
+    gif.style.visibility = 'hidden';
+    gif.style.display = 'block';
+    gif.addEventListener('load', startPlayback, {once:true});
+    gif.addEventListener('error', showFallback, {once:true});
+
+    var gifSource = gif.getAttribute('data-src');
+    if(!gifSource){
+      showFallback();
+      return;
     }
+    gif.src = gifSource;
+
+    // A slow or blocked mobile download still reaches the exact final-frame screen.
+    setTimeout(function(){
+      if(!started && !finished){
+        var current = document.getElementById('project-intro-gif');
+        if(current && current.complete && current.naturalWidth > 0) startPlayback();
+        else showFallback();
+      }
+    }, 20000);
   }
-  window.showProjectTitle=revealTitle;
-  window.playProjectIntro=playStableIntro;
-  if(document.readyState==='loading'){
-    document.addEventListener('DOMContentLoaded',playStableIntro,{once:true});
-  }else{
-    playStableIntro();
+
+  window.showProjectTitle = revealFinalFrame;
+  window.playProjectIntro = function(){
+    // Avoid replaying or resetting the 21.6 MB GIF from multiple handlers.
+    if(!started && !finished) init();
+  };
+
+  if(document.readyState === 'loading'){
+    document.addEventListener('DOMContentLoaded', init, {once:true});
+  } else {
+    init();
   }
 })();
 </script>
