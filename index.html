@@ -1585,7 +1585,7 @@ function playProjectIntro(){
   // GIF is single-play (9 frames, total 4,320 ms); do not clear/reassign src,
   // which caused the brief flash on mobile browsers.
   window.clearTimeout(window.__brightIntroTimer);
-  window.__brightIntroTimer=window.setTimeout(showProjectTitle,7540);
+  window.__brightIntroTimer=window.setTimeout(showProjectTitle,3890);
 }
 function startBrightProject(){['project-intro','project-title-screen','project-epilogue'].forEach(id=>{const el=document.getElementById(id);if(el)el.style.display='none';});const story=document.getElementById('story-screen');if(story)story.style.display='flex';}
 function startBrightProjectGame(){
@@ -3810,7 +3810,7 @@ function startBrightProjectGame(){
     if(intro){intro.style.display='flex';intro.setAttribute('aria-hidden','false');}
     if(img){img.style.visibility='visible';img.loading='eager';}
     // 8 fast frames (390ms each) + 1.2s final frame hold.
-    window.__brightIntroTimer=window.setTimeout(window.showProjectTitle,7540);
+    window.__brightIntroTimer=window.setTimeout(window.showProjectTitle,3890);
   };
 })();
 </script>
@@ -3831,7 +3831,7 @@ function startBrightProjectGame(){
     if(title){title.style.display='none';title.setAttribute('aria-hidden','true');}
     if(intro){intro.style.display='flex';intro.setAttribute('aria-hidden','false');intro.classList.remove('intro-title-revealed');}
     window.clearTimeout(window.__brightIntroTimer);
-    window.__brightIntroTimer=window.setTimeout(reveal,7540);
+    window.__brightIntroTimer=window.setTimeout(reveal,3890);
   };
   // The existing button's inline startBrightProject() handler is preserved.
 })();
@@ -3873,7 +3873,7 @@ function startBrightProjectGame(){
 </style>
 <script id="final-sequence-one-shot-controller">
 (function(){
-  const PLAY_ONCE_MS = 7540;
+  const PLAY_ONCE_MS = 3890;
   function playOnce(){
     const intro=document.getElementById('project-intro');
     const title=document.getElementById('project-title-screen');
