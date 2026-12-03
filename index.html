@@ -3854,8 +3854,8 @@ function startBrightProjectGame(){
   opacity:1!important;
   visibility:visible!important;
   transform:translate(-50%,0)!important;
-  transition:opacity .65s ease, transform .65s ease!important;
-  transition-delay:.85s!important;
+  transition:opacity .12s linear, transform .12s linear!important;
+  transition-delay:0s!important;
 }
 #project-intro .project-start-hotspot {
   width:min(48%,230px)!important;
@@ -3863,6 +3863,12 @@ function startBrightProjectGame(){
   min-height:54px!important;
   padding:10px 16px!important;
   box-sizing:border-box!important;
+  transition-delay:0s!important;
+}
+#project-intro.intro-title-revealed .project-start-hotspot{
+  transition-delay:0s!important;
+  opacity:1!important;
+  visibility:visible!important;
 }
 </style>
 <script id="final-sequence-one-shot-controller">
