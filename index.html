@@ -1361,12 +1361,6 @@ html body #project-intro .mobile-title-copy p{
 <div id="project-intro" aria-label="빛나고 밝은 프로젝트 인트로">
   <img id="project-intro-gif" class="intro-video" alt="빛나고 밝은 도시의 탄생 인트로 애니메이션"
        src="bright_and_shining_intro_final_text_timing_refined.gif">
-
-  <div class="mobile-title-copy">
-    <div class="mobile-title-eyebrow">광명시 도시 기록 프로젝트</div>
-    <div class="mobile-title-english">BRIGHT AND SHINING</div>
-    <p>빛의 조각을 모아 광명시의 숨은 이야기를 찾아보세요.</p>
-  </div>
   
   <button class="project-start-hotspot" type="button" onclick="startBrightProject()" aria-label="시작하기">
     <span class="start-arrow">▶</span><span>시작하기</span><small>ENTER</small>
@@ -3840,6 +3834,55 @@ function startBrightProjectGame(){
     window.__brightIntroTimer=window.setTimeout(reveal,7540);
   };
   // The existing button's inline startBrightProject() handler is preserved.
+})();
+</script>
+
+
+<style id="intro-button-immediate-final">
+/* The GIF already contains the title and supporting copy: remove duplicate HTML overlays. */
+html body #project-intro > .mobile-title-copy{display:none!important;}
+/* Show the real CTA immediately; keep it compact and centered. */
+html body #project-intro .project-start-hotspot{
+  display:flex!important;
+  position:absolute!important;
+  left:50%!important;
+  right:auto!important;
+  bottom:max(7.5%, env(safe-area-inset-bottom) + 18px)!important;
+  width:min(48%,230px)!important;
+  min-width:0!important;
+  min-height:54px!important;
+  padding:10px 16px!important;
+  gap:9px!important;
+  box-sizing:border-box!important;
+  opacity:1!important;
+  visibility:visible!important;
+  transform:translate(-50%,0)!important;
+  transition:box-shadow .25s ease!important;
+  font-size:clamp(15px,3.7vw,19px)!important;
+  letter-spacing:.10em!important;
+  z-index:2147483647!important;
+}
+html body #project-intro .project-start-hotspot .start-arrow{
+  width:21px!important;height:21px!important;font-size:14px!important;
+}
+html body #project-intro .project-start-hotspot small{display:none!important;}
+</style>
+<script id="intro-button-immediate-controller">
+(function(){
+  function applyIntroButtonFix(){
+    const intro=document.getElementById('project-intro');
+    const button=intro && intro.querySelector('.project-start-hotspot');
+    const duplicate=intro && intro.querySelector('.mobile-title-copy');
+    if(duplicate) duplicate.style.display='none';
+    if(button){
+      button.style.opacity='1';
+      button.style.visibility='visible';
+      button.style.transform='translate(-50%,0)';
+    }
+  }
+  if(document.readyState==='loading'){
+    document.addEventListener('DOMContentLoaded',applyIntroButtonFix,{once:true});
+  }else applyIntroButtonFix();
 })();
 </script>
 
