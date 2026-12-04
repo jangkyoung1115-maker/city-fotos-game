@@ -4220,8 +4220,9 @@ async function submitCapsuleMemory(){
 }
 
 let brightAdminMonumentEntry=false;
-// 테스트 계정에만 Firebase Custom Claim(monumentTest=true)으로 부여되는 임시 권한.
-// 실제 타임캡슐 수집 기록이나 개봉 횟수는 변경하지 않습니다.
+// 테스트 계정의 모뉴먼트 열람 테스트용 Firebase Custom Claim(monumentTest=true).
+// 이 권한은 모뉴먼트 제작 신청/등록 조건을 우회하지 않습니다.
+// 승인된 공개 모뉴먼트 열람은 일반 이용자에게 허용되며 실제 개봉 기록은 변경하지 않습니다.
 window.brightMonumentTestAccess = false;
 function startMonumentMapPick(){
   brightMonumentPickingLocation=true;
@@ -4260,11 +4261,9 @@ function openPersonalMonumentForm(){
   document.getElementById('personal-monument-submit-btn').textContent='운영자에게 제작 신청';
   const opened=getCollectedCapsuleRecords().length;
   const unlocked=Math.min(9,Math.floor(opened/10));
-  const testAccess=window.brightMonumentTestAccess===true;
-  if(unlocked<1 && !testAccess){alert('타임캡슐 10개를 열어 첫 번째 모뉴먼트를 해금하면 개인 모뉴먼트 제작 권리를 얻습니다.');return;}
-  document.getElementById('personal-monument-eligibility').textContent=testAccess
-    ? `테스트 계정 임시 권한 · 실제 개봉 기록 ${opened}개 · 실제 수집 기록은 변경되지 않습니다.`
-    : `타임캡슐 ${opened}개 개봉 · 모뉴먼트 ${unlocked}/9개 해금 · 제작 신청 자격이 있습니다.`;
+  if(unlocked<1){alert('타임캡슐 10개를 열어 첫 번째 모뉴먼트를 해금하면 개인 모뉴먼트 제작 권리를 얻습니다.');return;}
+  document.getElementById('personal-monument-eligibility').textContent=
+    `타임캡슐 ${opened}개 개봉 · 모뉴먼트 ${unlocked}/9개 해금 · 제작 신청 자격이 있습니다.`;
   document.getElementById('personal-monument-status').textContent='현재 GPS 위치를 모뉴먼트 위치로 사용합니다. 위치 권한을 허용하고 공개 가능한 장소에서 신청해 주세요.';
   ['personal-monument-photos','personal-monument-videos','personal-monument-audios','personal-monument-character','personal-monument-chapter-title','personal-monument-chapter-text'].forEach(id=>{const el=document.getElementById(id);if(el)el.value='';});document.getElementById('personal-monument-reading-mode').value='page';document.getElementById('personal-monument-video-url').value='';document.getElementById('personal-monument-audio-url').value='';document.getElementById('personal-monument-photo-url').value='';
   document.getElementById('personal-monument-modal').style.display='block';
@@ -4272,8 +4271,7 @@ function openPersonalMonumentForm(){
 
 async function submitPersonalMonument(){
   const opened=getCollectedCapsuleRecords().length;
-  const testAccess=window.brightMonumentTestAccess===true;
-  if(!brightAdminMonumentEntry && Math.floor(opened/10)<1 && !testAccess){alert('개인 모뉴먼트 제작 권한이 없습니다.');return;}
+  if(!brightAdminMonumentEntry && Math.floor(opened/10)<1){alert('개인 모뉴먼트 제작 권한이 없습니다.');return;}
   const title=document.getElementById('personal-monument-title').value.trim();
   const place=document.getElementById('personal-monument-place').value.trim();
   const story=document.getElementById('personal-monument-story').value.trim();
