@@ -17,6 +17,10 @@
     <style>
         body { margin: 0; padding: 0; font-family: 'Apple SD Gothic Neo', sans-serif; background: #f4f4f9; }
         #map { width: 100%; height: 100vh; }
+        #bright-locate-user{position:fixed;right:14px;bottom:142px;z-index:1200;width:54px;height:54px;border:0;border-radius:50%;background:#fff;box-shadow:0 2px 12px rgba(0,0,0,.28);display:none;align-items:center;justify-content:center;cursor:pointer;-webkit-tap-highlight-color:transparent}
+        #bright-locate-user svg{width:29px;height:29px;fill:none;stroke:#3478d4;stroke-width:2.25;stroke-linecap:round;stroke-linejoin:round}
+        #bright-locate-user:active{transform:scale(.95)}
+        @media(max-width:600px){#bright-locate-user{right:13px;bottom:145px;width:54px;height:54px}}
         
         /* 상단 UI 패널 */
         #visual-test-panel {
@@ -1437,6 +1441,9 @@ html body #project-intro .mobile-title-copy p{
 
     <!-- 지도 영역 -->
     <div id="map"></div>
+    <button id="bright-locate-user" type="button" aria-label="내 위치로 지도 이동" title="내 위치로 이동" onclick="centerMapOnMyLocation()">
+      <svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="8.1"></circle><path d="M12 2.2v4.1M12 17.7v4.1M2.2 12h4.1M17.7 12h4.1"></path></svg>
+    </button>
 
     <!-- 1. 타임캡슐 발견 팝업 -->
     <div id="discovery-modal" class="modal">
@@ -1564,7 +1571,8 @@ html body #project-intro .mobile-title-copy p{
 
     <!-- 6. 독립된 등록된 캡슐 목록 모달 -->
     <div id="admin-list-modal" class="modal" style="max-width: 380px;">
-        <h3>📂 등록된 캡슐 목록</h3>
+        <h3>📂 등록된 캡슐·모뉴먼트 목록</h3>
+        <p style="font-size:11px;color:#60758a;margin:-4px 0 10px">모뉴먼트는 LV.2로 표시됩니다. 삭제하면 지도에서도 사라집니다.</p>
         <div id="admin-capsule-list" class="scroll-list"></div>
         <button class="btn btn-secondary" onclick="closeModal('admin-list-modal')" style="margin-top: 10px; padding: 10px;">닫기</button>
     </div>
@@ -1978,6 +1986,7 @@ window.addEventListener('DOMContentLoaded',()=>{playProjectIntro();});
             antialias: true
         });
         map.addControl(new maplibregl.NavigationControl({ visualizePitch: true }), 'bottom-right');
+        map.on('load',()=>{ /* 초기 지도 위치는 광명시 중심으로 유지합니다. */ });
 
         // 기존 코드가 사용하는 Leaflet 일부 API를 MapLibre 기반으로 연결합니다.
         const L = {
@@ -2890,6 +2899,24 @@ window.addEventListener('DOMContentLoaded',()=>{playProjectIntro();});
         }
 
 
+        // 지도 첫 화면은 기존 광명시 중심 좌표로 고정합니다. 이 버튼을 눌렀을 때만 내 위치로 이동합니다.
+        function centerMapOnMyLocation(){
+            const guide=document.getElementById('guide-banner');
+            const moveTo=(lat,lon)=>{
+                if(!map||!Number.isFinite(lat)||!Number.isFinite(lon))return;
+                map.flyTo({center:[lon,lat],zoom:Math.max(map.getZoom(),15),speed:1.15,curve:1.35,essential:true});
+                if(guide)guide.innerText='현재 위치를 중심으로 지도를 이동했습니다.';
+            };
+            if(Number.isFinite(currentLat)&&Number.isFinite(currentLon)&&!isFirstGPS){moveTo(currentLat,currentLon);return;}
+            if(!navigator.geolocation){if(guide)guide.innerText='이 기기에서는 위치 기능을 사용할 수 없습니다.';return;}
+            if(guide)guide.innerText='현재 위치를 확인하고 있습니다...';
+            navigator.geolocation.getCurrentPosition(
+                pos=>{currentLat=pos.coords.latitude;currentLon=pos.coords.longitude;moveTo(currentLat,currentLon);},
+                err=>{console.warn('[내 위치 이동] 위치 확인 실패:',err);if(guide)guide.innerText=err.code===1?'위치 권한을 허용해 주세요.': '현재 위치를 확인하지 못했습니다. GPS와 브라우저 위치 권한을 확인해 주세요.';},
+                {enableHighAccuracy:true,timeout:12000,maximumAge:10000}
+            );
+        }
+
         if (navigator.geolocation) {
             navigator.geolocation.watchPosition(
                 function(position) {
@@ -3347,26 +3374,66 @@ window.addEventListener('DOMContentLoaded',()=>{playProjectIntro();});
             document.getElementById('admin-list-modal').style.display = 'block';
         }
 
-        function renderAdminList() {
+        async function renderAdminList() {
             let listDiv = document.getElementById('admin-capsule-list');
-            listDiv.innerHTML = "";
+            listDiv.innerHTML = "<p style='color:#888;font-size:11px;text-align:center;'>목록을 불러오는 중...</p>";
             let capsules = getCapsules();
+            let monuments = [];
+            try {
+                const snapshot = await db.collection('personal_monuments').where('status','==','approved').get();
+                snapshot.forEach(doc => monuments.push({...doc.data(), id:doc.id}));
+            } catch (error) {
+                console.error('[관리자 목록] 모뉴먼트 목록을 불러오지 못했습니다:', error);
+            }
 
-            if (capsules.length === 0) {
-                listDiv.innerHTML = "<p style='color:#888; font-size:11px; text-align:center;'>등록된 캡슐이 없습니다.</p>";
-            } else {
-                capsules.forEach((cap) => {
-                    listDiv.innerHTML += `
-                        <div class="list-item">
-                            <img src="${cap.url}" alt="미리보기">
-                            <div style="flex-grow:1; margin-left:6px; overflow:hidden;">
-                                <div style="font-weight:bold; font-size:11px; white-space:nowrap; overflow:hidden; text-overflow:ellipsis;">[${cap.capsuleLevel === 'lv2' ? 'LV.2' : 'LV.1'} · ${cap.region || '기타'}] ${cap.title}</div>
-                            </div>
-                            <button class="btn btn-edit" onclick="closeModal('admin-list-modal'); editCapsule('${cap.id}')">수정</button>
-                            <button class="btn btn-danger" onclick="deleteCapsule('${cap.id}')">삭제</button>
+            listDiv.innerHTML = "";
+            if (capsules.length === 0 && monuments.length === 0) {
+                listDiv.innerHTML = "<p style='color:#888;font-size:11px;text-align:center;'>등록된 캡슐과 모뉴먼트가 없습니다.</p>";
+                return;
+            }
+
+            capsules.forEach((cap) => {
+                listDiv.innerHTML += `
+                    <div class="list-item">
+                        <img src="${cap.url}" alt="미리보기">
+                        <div style="flex-grow:1;margin-left:6px;overflow:hidden;">
+                            <div style="font-weight:bold;font-size:11px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;">[${cap.capsuleLevel === 'lv2' ? 'LV.2' : 'LV.1'} · ${cap.region || '기타'}] ${cap.title}</div>
                         </div>
-                    `;
-                });
+                        <button class="btn btn-edit" onclick="closeModal('admin-list-modal'); editCapsule('${cap.id}')">수정</button>
+                        <button class="btn btn-danger" onclick="deleteCapsule('${cap.id}')">삭제</button>
+                    </div>
+                `;
+            });
+
+            monuments.forEach(monument => {
+                const safeTitle=(monument.title||'이름 없는 모뉴먼트').replace(/[&<>"']/g,ch=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[ch]));
+                const safePlace=(monument.place||'장소 미지정').replace(/[&<>"']/g,ch=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[ch]));
+                listDiv.innerHTML += `
+                    <div class="list-item" data-monument-id="${monument.id}">
+                        <div style="width:42px;height:48px;flex:0 0 42px;display:flex;align-items:center;justify-content:center;color:#287cc4;font-size:19px;font-weight:800;border-radius:8px;background:#eaf6ff">LV2.</div>
+                        <div style="flex-grow:1;margin-left:6px;overflow:hidden;text-align:left;">
+                            <div style="font-weight:bold;font-size:11px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;">[LV.2] ${safeTitle}</div>
+                            <div style="font-size:10px;color:#718397;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;">${safePlace}</div>
+                        </div>
+                        <button class="btn btn-danger" onclick="deleteRegisteredMonument('${monument.id}')">삭제</button>
+                    </div>
+                `;
+            });
+        }
+
+        async function deleteRegisteredMonument(id){
+            if(!isAdminMode){alert('관리자 권한이 필요합니다.');return;}
+            if(!confirm('이 LV.2 모뉴먼트를 삭제할까요? 삭제하면 지도에서도 사라집니다.'))return;
+            try{
+                await db.collection('personal_monuments').doc(id).delete();
+                const row=document.querySelector(`[data-monument-id="${id}"]`);
+                if(row)row.remove();
+                if(!document.querySelector('#admin-capsule-list .list-item')){
+                    document.getElementById('admin-capsule-list').innerHTML="<p style='color:#888;font-size:11px;text-align:center;'>등록된 캡슐과 모뉴먼트가 없습니다.</p>";
+                }
+            }catch(error){
+                console.error('[모뉴먼트 삭제] 실패:',error);
+                alert('모뉴먼트를 삭제하지 못했습니다. 관리자 권한과 Firebase 보안 규칙을 확인해 주세요.');
             }
         }
 
@@ -3765,6 +3832,7 @@ function startBrightProjectGame(){
   const glow=document.getElementById('buried-blue-light');
   if(glow) glow.style.display='none';
   document.body.classList.add('bright-project-started');
+  const locateButton=document.getElementById('bright-locate-user');if(locateButton)locateButton.style.display='flex';
   const mapEl=document.getElementById('map');
   if(mapEl){mapEl.style.display='block';mapEl.style.visibility='visible';}
   window.setTimeout(()=>{
@@ -4541,8 +4609,12 @@ function renderApprovedPersonalMonuments(items){
     items.forEach(item=>{
       const lat=Number(item.lat),lon=Number(item.lon);
       if(!Number.isFinite(lat)||!Number.isFinite(lon)||lat < -90||lat > 90||lon < -180||lon > 180)return;
-      const el=document.createElement('button');el.type='button';el.className='bright-personal-monument-marker';el.title=item.title||'개인 모뉴먼트';el.setAttribute('aria-label','개인 모뉴먼트: '+(item.title||''));el.innerHTML='<span>✦</span>';
-      el.style.cssText='width:38px;height:38px;border-radius:50%;border:1px solid #b8efff;background:radial-gradient(circle,#dffaff,#39a9e8 55%,#174a87);color:#fff;font-size:22px;box-shadow:0 0 18px #45cfff;cursor:pointer';
+      const el=document.createElement('button');el.type='button';el.className='bright-personal-monument-marker';el.title=item.title||'개인 모뉴먼트';el.setAttribute('aria-label','모뉴먼트: '+(item.title||''));
+      // 별표시 대신 개봉 연출에 사용하는 실제 LV.2 크리스털 모뉴먼트 원본을 그대로 재사용합니다.
+      const lv2MonumentImage=document.getElementById('lv2-original-monument');
+      const lv2MonumentSrc=lv2MonumentImage?lv2MonumentImage.src:'';
+      el.innerHTML='<img src="'+lv2MonumentSrc+'" alt="LV.2 크리스털 모뉴먼트" style="display:block;width:100%;height:100%;object-fit:contain;object-position:center bottom;filter:drop-shadow(0 0 7px rgba(69,207,255,.72));">';
+      el.style.cssText='width:52px;height:76px;padding:0;border:0;border-radius:0;background:transparent;box-shadow:none;cursor:pointer;overflow:visible';
       el.addEventListener('click',ev=>{ev.stopPropagation();document.getElementById('public-monument-title').textContent=item.title||'개인 모뉴먼트';document.getElementById('public-monument-place').textContent=item.place||'광명시';document.getElementById('public-monument-story').textContent=item.story||'';window.brightCurrentOpenMonument=item;const readBtn=document.getElementById('public-monument-read-btn');readBtn.style.display=(item.chapterText&&item.chapterText.trim())?'block':'none';const box=document.getElementById('public-monument-media-list');box.replaceChildren();(Array.isArray(item.media)?item.media:[]).forEach(m=>{if(!m||!m.url)return;let node;if(m.type==='photo'){node=document.createElement('img');node.src=m.url;node.alt=m.name||'모뉴먼트 사진';node.style.cssText='width:100%;max-height:260px;object-fit:contain;border-radius:8px;background:#edf4f8';}else if(m.type==='video'){node=document.createElement('video');node.src=m.url;node.controls=true;node.playsInline=true;node.style.cssText='width:100%;max-height:280px;border-radius:8px;background:#000';}else if(m.type==='audio'){node=document.createElement('audio');node.src=m.url;node.controls=true;node.style.width='100%';}else if(m.type==='photo-link'||m.type==='video-link'||m.type==='audio-link'){node=document.createElement('a');node.href=m.url;node.target='_blank';node.rel='noopener noreferrer';node.textContent=(m.type==='photo-link'?'▧ 외부 사진 페이지 열기':m.type==='video-link'?'▶ 외부 영상 페이지 열기':'♫ 외부 음성 페이지 열기');node.style.cssText='display:block;padding:13px 16px;border-radius:10px;background:#174d78;color:#fff;text-decoration:none;text-align:center;font-weight:700';}else{return;}box.appendChild(node);});if(!item.media||!item.media.length){const a=document.createElement('a');if(item.mediaUrl){a.href=item.mediaUrl;a.target='_blank';a.rel='noopener';a.textContent='첨부 자료 보기';box.appendChild(a);}}document.getElementById('personal-monument-detail-modal').style.display='block';});
       const marker=new maplibregl.Marker({element:el,anchor:'bottom'}).setLngLat([lon,lat]).addTo(map);
       window.brightMonumentMarkers.push(marker);
