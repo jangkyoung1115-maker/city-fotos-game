@@ -1990,9 +1990,9 @@ window.addEventListener('DOMContentLoaded',()=>{playProjectIntro();});
         // 내 위치 버튼을 실제 확대·축소 컨트롤의 위쪽 약 3mm(11px)에 맞춥니다.
         function positionBrightLocateButton(){
             const locateButton=document.getElementById('bright-locate-user');
-            const zoomGroup=document.querySelector('#map .maplibregl-ctrl-bottom-right .maplibregl-ctrl-group');
-            if(!locateButton||!zoomGroup)return;
-            const rect=zoomGroup.getBoundingClientRect();
+            const zoomInButton=document.querySelector('#map .maplibregl-ctrl-bottom-right .maplibregl-ctrl-zoom-in');
+            if(!locateButton||!zoomInButton)return;
+            const rect=zoomInButton.getBoundingClientRect();
             locateButton.style.bottom=Math.max(0,Math.round(window.innerHeight-rect.top+11))+'px';
             locateButton.style.right=Math.max(0,Math.round(window.innerWidth-rect.right))+'px';
         }
@@ -2652,17 +2652,27 @@ window.addEventListener('DOMContentLoaded',()=>{playProjectIntro();});
             const explorerWrap = document.getElementById('light-explorer-wrap');
             if (explorerWrap) explorerWrap.classList.toggle('is-zoomed-out', useNumbers);
             const sourceMarkers = markersGroup.items;
+            const monumentMarkers = Array.isArray(window.brightMonumentMarkers) ? window.brightMonumentMarkers : [];
+            const allCountedMarkers = sourceMarkers.concat(monumentMarkers);
 
             if (!useNumbers) {
                 clearZoomNumberMarkers();
                 sourceMarkers.forEach(marker => {
                     if (marker && marker.element) marker.element.style.display = '';
                 });
+                monumentMarkers.forEach(marker => {
+                    const element = marker && marker.getElement ? marker.getElement() : null;
+                    if (element) element.style.display = '';
+                });
                 return;
             }
 
             sourceMarkers.forEach(marker => {
                 if (marker && marker.element) marker.element.style.display = 'none';
+            });
+            monumentMarkers.forEach(marker => {
+                const element = marker && marker.getElement ? marker.getElement() : null;
+                if (element) element.style.display = 'none';
             });
             clearZoomNumberMarkers();
 
@@ -2672,9 +2682,10 @@ window.addEventListener('DOMContentLoaded',()=>{playProjectIntro();});
             const cellSize = 72;
             const buckets = new Map();
 
-            sourceMarkers.forEach(marker => {
-                if (!marker || !marker.marker || !marker.marker.getLngLat()) return;
-                const lngLat = marker.marker.getLngLat();
+            allCountedMarkers.forEach(marker => {
+                if (!marker) return;
+                const lngLat = marker.marker && marker.marker.getLngLat ? marker.marker.getLngLat() : (marker.getLngLat ? marker.getLngLat() : null);
+                if (!lngLat) return;
                 const point = map.project([lngLat.lng, lngLat.lat]);
                 if (point.x < -cellSize || point.y < -cellSize ||
                     point.x > width + cellSize || point.y > height + cellSize) return;
@@ -4685,15 +4696,16 @@ function renderApprovedPersonalMonuments(items){
       const el=document.createElement('button');el.type='button';el.className='bright-personal-monument-marker';el.title=item.title||'개인 모뉴먼트';el.setAttribute('aria-label','모뉴먼트: '+(item.title||''));
       // 일반 LV.2 타임캡슐과 동일한 원본 마커 및 렌더링 규칙을 사용합니다.
       // PNG 경로, 표시 크기, 접지 타원 모두 기존 LV.2 캡슐과 동일하며 별도 필터를 적용하지 않습니다.
-      el.innerHTML='<div class="capsule-marker-art" style="width:79.4px;height:117px">'
-        +'<img src="./assets/capsules/lv2/map_marker.png" alt="LV.2 모뉴먼트" style="width:68px;height:104.4px">'
-        +'<span class="capsule-marker-ground" style="width:60px;height:14.4px"></span>'
+      el.innerHTML='<div class="capsule-marker-art" style="width:63.52px;height:117px">'
+        +'<img src="./assets/capsules/lv2/map_marker.png" alt="LV.2 모뉴먼트" style="width:54.4px;height:104.4px">'
+        +'<span class="capsule-marker-ground" style="width:48px;height:14.4px"></span>'
         +'</div>';
-      el.style.cssText='width:79.4px;height:117px;padding:0;border:0;border-radius:0;background:transparent;box-shadow:none;cursor:pointer;overflow:visible';
+      el.style.cssText='width:63.52px;height:117px;padding:0;border:0;border-radius:0;background:transparent;box-shadow:none;cursor:pointer;overflow:visible';
       el.addEventListener('click',ev=>{ev.stopPropagation();document.getElementById('public-monument-title').textContent=item.title||'개인 모뉴먼트';document.getElementById('public-monument-place').textContent=item.place||'광명시';document.getElementById('public-monument-story').textContent=item.story||'';window.brightCurrentOpenMonument=item;const readBtn=document.getElementById('public-monument-read-btn');readBtn.style.display=(item.chapterText&&item.chapterText.trim())?'block':'none';const box=document.getElementById('public-monument-media-list');box.replaceChildren();(Array.isArray(item.media)?item.media:[]).forEach(m=>{if(!m||!m.url)return;let node;if(m.type==='photo'){node=document.createElement('img');node.src=m.url;node.alt=m.name||'모뉴먼트 사진';node.style.cssText='width:100%;max-height:260px;object-fit:contain;border-radius:8px;background:#edf4f8';}else if(m.type==='video'){node=document.createElement('video');node.src=m.url;node.controls=true;node.playsInline=true;node.style.cssText='width:100%;max-height:280px;border-radius:8px;background:#000';}else if(m.type==='audio'){node=document.createElement('audio');node.src=m.url;node.controls=true;node.style.width='100%';}else if(m.type==='photo-link'||m.type==='video-link'||m.type==='audio-link'){node=document.createElement('a');node.href=m.url;node.target='_blank';node.rel='noopener noreferrer';node.textContent=(m.type==='photo-link'?'▧ 외부 사진 페이지 열기':m.type==='video-link'?'▶ 외부 영상 페이지 열기':'♫ 외부 음성 페이지 열기');node.style.cssText='display:block;padding:13px 16px;border-radius:10px;background:#174d78;color:#fff;text-decoration:none;text-align:center;font-weight:700';}else{return;}box.appendChild(node);});if(!item.media||!item.media.length){const a=document.createElement('a');if(item.mediaUrl){a.href=item.mediaUrl;a.target='_blank';a.rel='noopener';a.textContent='첨부 자료 보기';box.appendChild(a);}}document.getElementById('personal-monument-detail-modal').style.display='block';});
       const marker=new maplibregl.Marker({element:el,anchor:'bottom'}).setLngLat([lon,lat]).addTo(map);
       window.brightMonumentMarkers.push(marker);
     });
+    if(typeof updateZoomPresentation==='function')updateZoomPresentation();
   };
   if(map.isStyleLoaded&&map.isStyleLoaded())draw();else map.once('load',draw);
 }
