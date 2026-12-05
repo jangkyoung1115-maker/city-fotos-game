@@ -17,10 +17,10 @@
     <style>
         body { margin: 0; padding: 0; font-family: 'Apple SD Gothic Neo', sans-serif; background: #f4f4f9; }
         #map { width: 100%; height: 100vh; }
-        #bright-locate-user{position:fixed;right:13px;bottom:112px;z-index:1200;width:27px;height:27px;border:0;border-radius:50%;background:#fff;box-shadow:0 2px 8px rgba(0,0,0,.24);display:none;align-items:center;justify-content:center;cursor:pointer;-webkit-tap-highlight-color:transparent}
+        #bright-locate-user{position:fixed;right:10px;bottom:89px;z-index:1200;width:27px;height:27px;border:0;border-radius:50%;background:#fff;box-shadow:0 2px 8px rgba(0,0,0,.24);display:none;align-items:center;justify-content:center;cursor:pointer;-webkit-tap-highlight-color:transparent}
         #bright-locate-user svg{width:15px;height:15px;fill:none;stroke:#3478d4;stroke-width:2.25;stroke-linecap:round;stroke-linejoin:round}
         #bright-locate-user:active{transform:scale(.95)}
-        @media(max-width:600px){#bright-locate-user{right:13px;bottom:112px;width:27px;height:27px}}
+        @media(max-width:600px){#bright-locate-user{right:10px;bottom:89px;width:27px;height:27px}}
         
         /* 상단 UI 패널 */
         #visual-test-panel {
@@ -1987,7 +1987,17 @@ window.addEventListener('DOMContentLoaded',()=>{playProjectIntro();});
             antialias: true
         });
         map.addControl(new maplibregl.NavigationControl({ visualizePitch: true }), 'bottom-right');
-        map.on('load',()=>{ /* 초기 지도 위치는 광명시 중심으로 유지합니다. */ });
+        // 내 위치 버튼을 실제 확대·축소 컨트롤의 위쪽 약 3mm(11px)에 맞춥니다.
+        function positionBrightLocateButton(){
+            const locateButton=document.getElementById('bright-locate-user');
+            const zoomGroup=document.querySelector('#map .maplibregl-ctrl-bottom-right .maplibregl-ctrl-group');
+            if(!locateButton||!zoomGroup)return;
+            const rect=zoomGroup.getBoundingClientRect();
+            locateButton.style.bottom=Math.max(0,Math.round(window.innerHeight-rect.top+11))+'px';
+            locateButton.style.right=Math.max(0,Math.round(window.innerWidth-rect.right))+'px';
+        }
+        map.on('load',()=>{ /* 초기 지도 위치는 광명시 중심으로 유지합니다. */ positionBrightLocateButton(); });
+        window.addEventListener('resize',positionBrightLocateButton);
 
         // 기존 코드가 사용하는 Leaflet 일부 API를 MapLibre 기반으로 연결합니다.
         const L = {
@@ -2574,14 +2584,17 @@ window.addEventListener('DOMContentLoaded',()=>{playProjectIntro();});
 
         function getCapsuleMarkerIcon(capsuleImage, collected, zoomLevel, capsuleLevel = 'lv1') {
             const scale = Math.max(0.68, Math.min(1.12, Math.pow(1.075, zoomLevel - 14)));
-            // LV.1은 지도에서 조금 작게, 구조가 큰 LV.2는 조금 크게 표시합니다.
+            // LV.1은 기존 크기를 유지하고, LV.2(모뉴먼트)는 기존 등록분까지 1.2배 확대합니다.
+            // 가로 비율은 10% 줄여 세로로 조금 더 길고 날렵한 인상을 유지합니다.
             const isLv2 = capsuleLevel === 'lv2';
-            const objectWidth = Math.round((isLv2 ? 42 : 32) * scale);
-            const objectHeight = Math.round((isLv2 ? 58 : 45) * scale);
-            const width = Math.round((isLv2 ? 49 : 40) * scale);
-            const height = Math.round((isLv2 ? 65 : 52) * scale);
-            const groundWidth = Math.round((isLv2 ? 37 : 27) * scale);
-            const groundHeight = Math.max(5, Math.round((isLv2 ? 8 : 6) * scale));
+            const lv2Size = isLv2 ? 1.2 : 1;
+            const lv2WidthRatio = isLv2 ? 0.9 : 1;
+            const objectWidth = Math.round((isLv2 ? 42 : 32) * scale * lv2Size * lv2WidthRatio);
+            const objectHeight = Math.round((isLv2 ? 58 : 45) * scale * lv2Size);
+            const width = Math.round((isLv2 ? 49 : 40) * scale * lv2Size * lv2WidthRatio);
+            const height = Math.round((isLv2 ? 65 : 52) * scale * lv2Size);
+            const groundWidth = Math.round((isLv2 ? 37 : 27) * scale * lv2Size * lv2WidthRatio);
+            const groundHeight = Math.max(5, Math.round((isLv2 ? 8 : 6) * scale * lv2Size));
             const displayWidth = collected ? Math.max(width, 78) : width;
             const displayHeight = collected ? Math.max(height, 58) : height;
             const inner = collected
@@ -4672,11 +4685,11 @@ function renderApprovedPersonalMonuments(items){
       const el=document.createElement('button');el.type='button';el.className='bright-personal-monument-marker';el.title=item.title||'개인 모뉴먼트';el.setAttribute('aria-label','모뉴먼트: '+(item.title||''));
       // 일반 LV.2 타임캡슐과 동일한 원본 마커 및 렌더링 규칙을 사용합니다.
       // PNG 경로, 표시 크기, 접지 타원 모두 기존 LV.2 캡슐과 동일하며 별도 필터를 적용하지 않습니다.
-      el.innerHTML='<div class="capsule-marker-art" style="width:88.2px;height:117px">'
-        +'<img src="./assets/capsules/lv2/map_marker.png" alt="LV.2 모뉴먼트" style="width:75.6px;height:104.4px">'
-        +'<span class="capsule-marker-ground" style="width:66.6px;height:14.4px"></span>'
+      el.innerHTML='<div class="capsule-marker-art" style="width:79.4px;height:117px">'
+        +'<img src="./assets/capsules/lv2/map_marker.png" alt="LV.2 모뉴먼트" style="width:68px;height:104.4px">'
+        +'<span class="capsule-marker-ground" style="width:60px;height:14.4px"></span>'
         +'</div>';
-      el.style.cssText='width:88.2px;height:117px;padding:0;border:0;border-radius:0;background:transparent;box-shadow:none;cursor:pointer;overflow:visible';
+      el.style.cssText='width:79.4px;height:117px;padding:0;border:0;border-radius:0;background:transparent;box-shadow:none;cursor:pointer;overflow:visible';
       el.addEventListener('click',ev=>{ev.stopPropagation();document.getElementById('public-monument-title').textContent=item.title||'개인 모뉴먼트';document.getElementById('public-monument-place').textContent=item.place||'광명시';document.getElementById('public-monument-story').textContent=item.story||'';window.brightCurrentOpenMonument=item;const readBtn=document.getElementById('public-monument-read-btn');readBtn.style.display=(item.chapterText&&item.chapterText.trim())?'block':'none';const box=document.getElementById('public-monument-media-list');box.replaceChildren();(Array.isArray(item.media)?item.media:[]).forEach(m=>{if(!m||!m.url)return;let node;if(m.type==='photo'){node=document.createElement('img');node.src=m.url;node.alt=m.name||'모뉴먼트 사진';node.style.cssText='width:100%;max-height:260px;object-fit:contain;border-radius:8px;background:#edf4f8';}else if(m.type==='video'){node=document.createElement('video');node.src=m.url;node.controls=true;node.playsInline=true;node.style.cssText='width:100%;max-height:280px;border-radius:8px;background:#000';}else if(m.type==='audio'){node=document.createElement('audio');node.src=m.url;node.controls=true;node.style.width='100%';}else if(m.type==='photo-link'||m.type==='video-link'||m.type==='audio-link'){node=document.createElement('a');node.href=m.url;node.target='_blank';node.rel='noopener noreferrer';node.textContent=(m.type==='photo-link'?'▧ 외부 사진 페이지 열기':m.type==='video-link'?'▶ 외부 영상 페이지 열기':'♫ 외부 음성 페이지 열기');node.style.cssText='display:block;padding:13px 16px;border-radius:10px;background:#174d78;color:#fff;text-decoration:none;text-align:center;font-weight:700';}else{return;}box.appendChild(node);});if(!item.media||!item.media.length){const a=document.createElement('a');if(item.mediaUrl){a.href=item.mediaUrl;a.target='_blank';a.rel='noopener';a.textContent='첨부 자료 보기';box.appendChild(a);}}document.getElementById('personal-monument-detail-modal').style.display='block';});
       const marker=new maplibregl.Marker({element:el,anchor:'bottom'}).setLngLat([lon,lat]).addTo(map);
       window.brightMonumentMarkers.push(marker);
