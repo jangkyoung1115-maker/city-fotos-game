@@ -17,10 +17,10 @@
     <style>
         body { margin: 0; padding: 0; font-family: 'Apple SD Gothic Neo', sans-serif; background: #f4f4f9; }
         #map { width: 100%; height: 100vh; }
-        #bright-locate-user{position:fixed;right:14px;bottom:142px;z-index:1200;width:54px;height:54px;border:0;border-radius:50%;background:#fff;box-shadow:0 2px 12px rgba(0,0,0,.28);display:none;align-items:center;justify-content:center;cursor:pointer;-webkit-tap-highlight-color:transparent}
-        #bright-locate-user svg{width:29px;height:29px;fill:none;stroke:#3478d4;stroke-width:2.25;stroke-linecap:round;stroke-linejoin:round}
+        #bright-locate-user{position:fixed;right:13px;bottom:112px;z-index:1200;width:27px;height:27px;border:0;border-radius:50%;background:#fff;box-shadow:0 2px 8px rgba(0,0,0,.24);display:none;align-items:center;justify-content:center;cursor:pointer;-webkit-tap-highlight-color:transparent}
+        #bright-locate-user svg{width:15px;height:15px;fill:none;stroke:#3478d4;stroke-width:2.25;stroke-linecap:round;stroke-linejoin:round}
         #bright-locate-user:active{transform:scale(.95)}
-        @media(max-width:600px){#bright-locate-user{right:13px;bottom:145px;width:54px;height:54px}}
+        @media(max-width:600px){#bright-locate-user{right:13px;bottom:112px;width:27px;height:27px}}
         
         /* 상단 UI 패널 */
         #visual-test-panel {
@@ -127,6 +127,7 @@
         .scroll-list { max-height: 40vh; overflow-y: auto; text-align: left; margin-bottom: 10px; }
         .list-item { display: flex; gap: 8px; margin-bottom: 6px; border-bottom: 1px solid #f0f0f0; padding-bottom: 6px; align-items: center; justify-content: space-between; }
         .list-item img { width: 35px; height: 35px; border-radius: 4px; object-fit: cover; }
+        #admin-capsule-list .list-item .btn-edit, #admin-capsule-list .list-item .btn-danger { flex: 0 0 auto; white-space: nowrap; min-width: 42px; }
 
         /* 시간의 층위에 따른 크리스털 타임캡슐 마커 */
         .crystal-capsule-marker {
@@ -3415,10 +3416,54 @@ window.addEventListener('DOMContentLoaded',()=>{playProjectIntro();});
                             <div style="font-weight:bold;font-size:11px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;">[LV.2] ${safeTitle}</div>
                             <div style="font-size:10px;color:#718397;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;">${safePlace}</div>
                         </div>
+                        <button class="btn btn-edit" onclick="editRegisteredMonument('${monument.id}')">수정</button>
                         <button class="btn btn-danger" onclick="deleteRegisteredMonument('${monument.id}')">삭제</button>
                     </div>
                 `;
             });
+        }
+
+        async function editRegisteredMonument(id){
+            if(!isAdminMode){alert('관리자 권한이 필요합니다.');return;}
+            try{
+                const doc=await db.collection('personal_monuments').doc(id).get();
+                if(!doc.exists){alert('해당 모뉴먼트를 찾을 수 없습니다. 목록을 새로고침해 주세요.');return;}
+                const item=doc.data()||{};
+                window.brightEditingMonumentId=id;
+                window.brightEditingMonumentOriginal=item;
+                brightAdminMonumentEntry=true;
+                const fields={
+                    'personal-monument-title':item.title||'',
+                    'personal-monument-place':item.place||'',
+                    'personal-monument-story':item.story||'',
+                    'personal-monument-character':item.characterName||'',
+                    'personal-monument-chapter-title':item.chapterTitle||'',
+                    'personal-monument-chapter-text':item.chapterText||'',
+                    'personal-monument-reading-mode':item.readingMode||'page'
+                };
+                Object.entries(fields).forEach(([key,value])=>{const el=document.getElementById(key);if(el)el.value=value;});
+                const media=Array.isArray(item.media)?item.media:[];
+                const getUrl=type=>(media.find(m=>m&&m.type===type+'-link')||{}).url||'';
+                document.getElementById('personal-monument-photo-url').value=getUrl('photo');
+                document.getElementById('personal-monument-video-url').value=getUrl('video');
+                document.getElementById('personal-monument-audio-url').value=getUrl('audio');
+                document.getElementById('personal-monument-consent').checked=true;
+                brightMonumentSelectedLat=Number(item.lat);
+                brightMonumentSelectedLon=Number(item.lon);
+                const coords=document.getElementById('personal-monument-picked-location');
+                if(coords)coords.textContent=Number.isFinite(brightMonumentSelectedLat)&&Number.isFinite(brightMonumentSelectedLon)
+                    ? `등록된 위치: ${brightMonumentSelectedLat.toFixed(6)}, ${brightMonumentSelectedLon.toFixed(6)}`
+                    : '등록된 위치 정보가 없습니다. 지도에서 위치를 지정해 주세요.';
+                document.getElementById('personal-monument-heading').textContent='관리자 모뉴먼트 수정';
+                document.getElementById('personal-monument-eligibility').textContent='기존 모뉴먼트의 정보와 위치를 수정합니다. 수정 후 공개 지도에 반영됩니다.';
+                document.getElementById('personal-monument-status').textContent='내용을 수정한 뒤 저장해 주세요.';
+                document.getElementById('personal-monument-submit-btn').textContent='모뉴먼트 수정 완료';
+                closeModal('admin-list-modal');
+                document.getElementById('personal-monument-modal').style.display='block';
+            }catch(error){
+                console.error('[모뉴먼트 수정] 불러오기 실패:',error);
+                alert('모뉴먼트 정보를 불러오지 못했습니다. Firebase 연결과 관리자 권한을 확인해 주세요.');
+            }
         }
 
         async function deleteRegisteredMonument(id){
@@ -4312,6 +4357,8 @@ function useCurrentGPSForMonument(){
   }
 }
 function openAdminMonumentForm(){
+  window.brightEditingMonumentId=null;
+  window.brightEditingMonumentOriginal=null;
   if(!isAdminMode){alert('Firebase 관리자 계정으로 로그인해야 사용할 수 있습니다.');return;}
   brightAdminMonumentEntry=true;
   document.getElementById('personal-monument-heading').textContent='관리자 모뉴먼트 등록';
@@ -4323,6 +4370,8 @@ function openAdminMonumentForm(){
 }
 
 function openPersonalMonumentForm(){
+  window.brightEditingMonumentId=null;
+  window.brightEditingMonumentOriginal=null;
   brightAdminMonumentEntry=false;
   document.getElementById('personal-monument-heading').textContent='나의 모뉴먼트 제작 신청';
   document.getElementById('personal-monument-submit-btn').textContent='운영자에게 제작 신청';
@@ -4422,9 +4471,12 @@ async function submitPersonalMonument(){
     if(videoPageUrl) media.push({type:'video-link',name:'외부 영상 페이지',url:videoPageUrl,external:true});
     if(audioPageUrl) media.push({type:'audio-link',name:'외부 음성 페이지',url:audioPageUrl,external:true});
 
-    const monumentRef=db.collection('personal_monuments').doc();
+    const editingMonumentId=window.brightEditingMonumentId||null;
+    const monumentRef=editingMonumentId
+      ? db.collection('personal_monuments').doc(editingMonumentId)
+      : db.collection('personal_monuments').doc();
     const payload={
-      uid:user.uid,
+      uid:(editingMonumentId && window.brightEditingMonumentOriginal && window.brightEditingMonumentOriginal.uid) ? window.brightEditingMonumentOriginal.uid : user.uid,
       title,
       place,
       story,
@@ -4436,7 +4488,7 @@ async function submitPersonalMonument(){
       media,
       lat:monumentLat,
       lon:monumentLon,
-      createdAt:new Date().toISOString(),
+      createdAt:(editingMonumentId && window.brightEditingMonumentOriginal && window.brightEditingMonumentOriginal.createdAt) ? window.brightEditingMonumentOriginal.createdAt : new Date().toISOString(),
       status:adminEntry?'approved':'pending',
       approvalRequired:!adminEntry,
       openedCapsules:opened,
@@ -4444,7 +4496,11 @@ async function submitPersonalMonument(){
     };
 
     if(status) status.textContent='URL과 모뉴먼트 정보를 Firestore에 저장하고 있습니다.';
-    await monumentRef.set(payload);
+    if(editingMonumentId){
+      await monumentRef.update({...payload,updatedAt:new Date().toISOString()});
+    }else{
+      await monumentRef.set(payload);
+    }
     firestoreSaved=true;
 
     // 로컬 보조 기록 실패가 실제 Firestore 등록 성공을 실패로 바꾸지 않도록 분리합니다.
@@ -4457,7 +4513,9 @@ async function submitPersonalMonument(){
     }
 
     if(status){
-      status.textContent=adminEntry
+      status.textContent=editingMonumentId
+        ? '모뉴먼트 수정 내용이 공개 지도에 반영되었습니다. 문서 ID: '+monumentRef.id
+        : adminEntry
         ? '모뉴먼트가 등록되어 공개 목록에 반영되었습니다. 문서 ID: '+monumentRef.id
         : '신청이 접수되었습니다. 운영자 승인 후 지도에 공개됩니다. 접수 번호: '+monumentRef.id;
     }
@@ -4472,6 +4530,8 @@ async function submitPersonalMonument(){
     if(typeof brightMonumentSelectedLat!=='undefined') brightMonumentSelectedLat=null;
     if(typeof brightMonumentSelectedLon!=='undefined') brightMonumentSelectedLon=null;
     if(adminEntry) brightAdminMonumentEntry=false;
+    window.brightEditingMonumentId=null;
+    window.brightEditingMonumentOriginal=null;
 
     // 성공 메시지를 잠시 보여준 뒤 등록 창을 닫습니다.
     setTimeout(()=>{
@@ -4612,11 +4672,11 @@ function renderApprovedPersonalMonuments(items){
       const el=document.createElement('button');el.type='button';el.className='bright-personal-monument-marker';el.title=item.title||'개인 모뉴먼트';el.setAttribute('aria-label','모뉴먼트: '+(item.title||''));
       // 일반 LV.2 타임캡슐과 동일한 원본 마커 및 렌더링 규칙을 사용합니다.
       // PNG 경로, 표시 크기, 접지 타원 모두 기존 LV.2 캡슐과 동일하며 별도 필터를 적용하지 않습니다.
-      el.innerHTML='<div class="capsule-marker-art" style="width:49px;height:65px">'
-        +'<img src="./assets/capsules/lv2/map_marker.png" alt="LV.2 모뉴먼트" style="width:42px;height:58px">'
-        +'<span class="capsule-marker-ground" style="width:37px;height:8px"></span>'
+      el.innerHTML='<div class="capsule-marker-art" style="width:88.2px;height:117px">'
+        +'<img src="./assets/capsules/lv2/map_marker.png" alt="LV.2 모뉴먼트" style="width:75.6px;height:104.4px">'
+        +'<span class="capsule-marker-ground" style="width:66.6px;height:14.4px"></span>'
         +'</div>';
-      el.style.cssText='width:49px;height:65px;padding:0;border:0;border-radius:0;background:transparent;box-shadow:none;cursor:pointer;overflow:visible';
+      el.style.cssText='width:88.2px;height:117px;padding:0;border:0;border-radius:0;background:transparent;box-shadow:none;cursor:pointer;overflow:visible';
       el.addEventListener('click',ev=>{ev.stopPropagation();document.getElementById('public-monument-title').textContent=item.title||'개인 모뉴먼트';document.getElementById('public-monument-place').textContent=item.place||'광명시';document.getElementById('public-monument-story').textContent=item.story||'';window.brightCurrentOpenMonument=item;const readBtn=document.getElementById('public-monument-read-btn');readBtn.style.display=(item.chapterText&&item.chapterText.trim())?'block':'none';const box=document.getElementById('public-monument-media-list');box.replaceChildren();(Array.isArray(item.media)?item.media:[]).forEach(m=>{if(!m||!m.url)return;let node;if(m.type==='photo'){node=document.createElement('img');node.src=m.url;node.alt=m.name||'모뉴먼트 사진';node.style.cssText='width:100%;max-height:260px;object-fit:contain;border-radius:8px;background:#edf4f8';}else if(m.type==='video'){node=document.createElement('video');node.src=m.url;node.controls=true;node.playsInline=true;node.style.cssText='width:100%;max-height:280px;border-radius:8px;background:#000';}else if(m.type==='audio'){node=document.createElement('audio');node.src=m.url;node.controls=true;node.style.width='100%';}else if(m.type==='photo-link'||m.type==='video-link'||m.type==='audio-link'){node=document.createElement('a');node.href=m.url;node.target='_blank';node.rel='noopener noreferrer';node.textContent=(m.type==='photo-link'?'▧ 외부 사진 페이지 열기':m.type==='video-link'?'▶ 외부 영상 페이지 열기':'♫ 외부 음성 페이지 열기');node.style.cssText='display:block;padding:13px 16px;border-radius:10px;background:#174d78;color:#fff;text-decoration:none;text-align:center;font-weight:700';}else{return;}box.appendChild(node);});if(!item.media||!item.media.length){const a=document.createElement('a');if(item.mediaUrl){a.href=item.mediaUrl;a.target='_blank';a.rel='noopener';a.textContent='첨부 자료 보기';box.appendChild(a);}}document.getElementById('personal-monument-detail-modal').style.display='block';});
       const marker=new maplibregl.Marker({element:el,anchor:'bottom'}).setLngLat([lon,lat]).addTo(map);
       window.brightMonumentMarkers.push(marker);
