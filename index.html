@@ -4610,11 +4610,13 @@ function renderApprovedPersonalMonuments(items){
       const lat=Number(item.lat),lon=Number(item.lon);
       if(!Number.isFinite(lat)||!Number.isFinite(lon)||lat < -90||lat > 90||lon < -180||lon > 180)return;
       const el=document.createElement('button');el.type='button';el.className='bright-personal-monument-marker';el.title=item.title||'개인 모뉴먼트';el.setAttribute('aria-label','모뉴먼트: '+(item.title||''));
-      // 별표시 대신 개봉 연출에 사용하는 실제 LV.2 크리스털 모뉴먼트 원본을 그대로 재사용합니다.
-      const lv2MonumentImage=document.getElementById('lv2-original-monument');
-      const lv2MonumentSrc=lv2MonumentImage?lv2MonumentImage.src:'';
-      el.innerHTML='<img src="'+lv2MonumentSrc+'" alt="LV.2 크리스털 모뉴먼트" style="display:block;width:100%;height:100%;object-fit:contain;object-position:center bottom;filter:drop-shadow(0 0 7px rgba(69,207,255,.72));">';
-      el.style.cssText='width:52px;height:76px;padding:0;border:0;border-radius:0;background:transparent;box-shadow:none;cursor:pointer;overflow:visible';
+      // 일반 LV.2 타임캡슐과 동일한 원본 마커 및 렌더링 규칙을 사용합니다.
+      // PNG 경로, 표시 크기, 접지 타원 모두 기존 LV.2 캡슐과 동일하며 별도 필터를 적용하지 않습니다.
+      el.innerHTML='<div class="capsule-marker-art" style="width:49px;height:65px">'
+        +'<img src="./assets/capsules/lv2/map_marker.png" alt="LV.2 모뉴먼트" style="width:42px;height:58px">'
+        +'<span class="capsule-marker-ground" style="width:37px;height:8px"></span>'
+        +'</div>';
+      el.style.cssText='width:49px;height:65px;padding:0;border:0;border-radius:0;background:transparent;box-shadow:none;cursor:pointer;overflow:visible';
       el.addEventListener('click',ev=>{ev.stopPropagation();document.getElementById('public-monument-title').textContent=item.title||'개인 모뉴먼트';document.getElementById('public-monument-place').textContent=item.place||'광명시';document.getElementById('public-monument-story').textContent=item.story||'';window.brightCurrentOpenMonument=item;const readBtn=document.getElementById('public-monument-read-btn');readBtn.style.display=(item.chapterText&&item.chapterText.trim())?'block':'none';const box=document.getElementById('public-monument-media-list');box.replaceChildren();(Array.isArray(item.media)?item.media:[]).forEach(m=>{if(!m||!m.url)return;let node;if(m.type==='photo'){node=document.createElement('img');node.src=m.url;node.alt=m.name||'모뉴먼트 사진';node.style.cssText='width:100%;max-height:260px;object-fit:contain;border-radius:8px;background:#edf4f8';}else if(m.type==='video'){node=document.createElement('video');node.src=m.url;node.controls=true;node.playsInline=true;node.style.cssText='width:100%;max-height:280px;border-radius:8px;background:#000';}else if(m.type==='audio'){node=document.createElement('audio');node.src=m.url;node.controls=true;node.style.width='100%';}else if(m.type==='photo-link'||m.type==='video-link'||m.type==='audio-link'){node=document.createElement('a');node.href=m.url;node.target='_blank';node.rel='noopener noreferrer';node.textContent=(m.type==='photo-link'?'▧ 외부 사진 페이지 열기':m.type==='video-link'?'▶ 외부 영상 페이지 열기':'♫ 외부 음성 페이지 열기');node.style.cssText='display:block;padding:13px 16px;border-radius:10px;background:#174d78;color:#fff;text-decoration:none;text-align:center;font-weight:700';}else{return;}box.appendChild(node);});if(!item.media||!item.media.length){const a=document.createElement('a');if(item.mediaUrl){a.href=item.mediaUrl;a.target='_blank';a.rel='noopener';a.textContent='첨부 자료 보기';box.appendChild(a);}}document.getElementById('personal-monument-detail-modal').style.display='block';});
       const marker=new maplibregl.Marker({element:el,anchor:'bottom'}).setLngLat([lon,lat]).addTo(map);
       window.brightMonumentMarkers.push(marker);
