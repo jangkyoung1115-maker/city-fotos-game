@@ -11,7 +11,6 @@
         #hint{position:absolute;bottom:24px;left:16px;right:16px;text-align:center;font-size:14px;color:#d8e8ff;text-shadow:0 1px 8px #000;pointer-events:none}
         #progress{position:absolute;bottom:66px;left:15%;width:70%;height:3px;background:#20304c;border-radius:5px;overflow:hidden}
         #bar{height:100%;width:0;background:linear-gradient(90deg,#38d9ff,#8c6bff,#f3aaff);box-shadow:0 0 12px #62caff}
-        #restart{display:none;position:absolute;bottom:105px;left:50%;transform:translateX(-50%);border:1px solid #83dfff;background:#102544cc;color:#eafaff;border-radius:24px;padding:10px 20px}
         #frontView{display:none;position:absolute;z-index:12;pointer-events:auto;right:18px;bottom:96px;width:54px;height:54px;border:1px solid #8bdfff;border-radius:16px;background:rgba(12,34,62,.88);color:#eafaff;box-shadow:0 0 18px #38bfff44;align-items:center;justify-content:center;touch-action:manipulation}
         #frontView:active{transform:scale(.94);background:#1a4970}
         #frontView svg{width:30px;height:30px}
@@ -102,7 +101,7 @@
 <div id="hint">캡슐을 길게 누르면 개봉합니다 · 드래그하면 회전합니다</div>
 
 <button id="frontView" aria-label="표지로 돌아가기" title="처음 표지로 돌아가기"><svg viewBox="0 0 48 48" fill="none" stroke="currentColor" stroke-width="2.8" stroke-linecap="round" stroke-linejoin="round"><rect x="11" y="9" width="26" height="30" rx="2"/><path d="M5 16V8h8M43 16V8h-8M5 32v8h8M43 32v8h-8"/></svg></button>
-<button id="restart">다시 보기</button>
+
 <button id="leftTurn" title="이전 페이지" aria-label="이전 페이지">‹</button><button id="pageCorner" title="다음 페이지" aria-label="다음 페이지">›</button>
 <div id="recordControls"><button id="prevPage">이전 페이지</button><span id="pageLabel">표지 · 1 / 3</span><button id="nextPage">다음 페이지</button><button id="viewPhoto">사진 크게 보기</button></div>
 <div id="photoModal"><img id="largePhoto" src="./assets/archive_photo_original.jpg" alt="기록지 사진 원본"><div class="note">샘플 사진 원본 · 실제 아카이브 사진으로 교체 예정</div><div class="actions"><a id="downloadPhoto" href="./assets/archive_photo_original.jpg" download="gwangmyeong_archive_photo.jpg"><button>사진 원본 저장</button></a><button id="closePhoto">기록지로 돌아가기</button></div></div>
@@ -134,7 +133,7 @@
     addEventListener('message',e=>{if(e.data?.type==='bright-ar-close'){if(arCameraStream){arCameraStream.getTracks().forEach(t=>t.stop());arCameraStream=null;}cameraFeed.srcObject=null;}});
     addEventListener('pagehide',()=>{if(arCameraStream)arCameraStream.getTracks().forEach(t=>t.stop());});
     (async()=>{try{arCameraStream=await navigator.mediaDevices.getUserMedia({video:{facingMode:{ideal:'environment'}},audio:false});cameraFeed.srcObject=arCameraStream;await cameraFeed.play();}catch(e){document.querySelector('#hint').textContent='카메라 권한을 허용해 주세요: '+e.message;}})();
-    const stage=document.querySelector('#stage'),hint=document.querySelector('#hint'),bar=document.querySelector('#bar'),restart=document.querySelector('#restart'),frontView=document.querySelector('#frontView'),loading=document.querySelector('#loading');
+    const stage=document.querySelector('#stage'),hint=document.querySelector('#hint'),bar=document.querySelector('#bar'),frontView=document.querySelector('#frontView'),loading=document.querySelector('#loading');
     const leftTurn=document.querySelector('#leftTurn'),recordControls=document.querySelector('#recordControls'),pageLabel=document.querySelector('#pageLabel'),photoModal=document.querySelector('#photoModal'),largePhoto=document.querySelector('#largePhoto'),pageCorner=document.querySelector('#pageCorner');
     const guestbookPanel=document.querySelector('#guestbookPanel'),guestbookForm=document.querySelector('#guestbookForm'),guestbookMessage=document.querySelector('#guestbookMessage'),guestbookName=document.querySelector('#guestbookName'),guestbookEntriesEl=document.querySelector('#guestbookEntries'),guestbookPassword=document.querySelector('#guestbookPassword');
     const scene=new THREE.Scene();scene.background=null;
@@ -392,17 +391,17 @@ function getGuestbookEntries(){try{return JSON.parse(localStorage.getItem('brigh
      if(elapsed<1.2)hint.textContent='수정 면이 빛을 흩뿌리며 떨어져 나갑니다…';
      else if(elapsed<2.25)hint.textContent='수정이 빛의 입자로 사라지고, 기록지가 모습을 드러냅니다…';
      else if(elapsed<3.6)hint.textContent='기록지가 방향을 돌려 천천히 다가옵니다…';
-     if(elapsed>=3.75){const pose=getFrontRecordPose();archiveGroup.position.copy(pose.position);archiveGroup.quaternion.copy(pose.quaternion);archiveGroup.scale.setScalar(pose.scale);homePose={position:pose.position.clone(),quaternion:pose.quaternion.clone(),scale:pose.scale};opened=true;opening=false;restart.style.display='block';frontView.style.display='flex';recordControls.style.display='none';pageCorner.style.display='block';leftTurn.style.display='block';setPage(0);hint.textContent='사진을 누르면 사진만 크게 볼 수 있습니다. 기록지는 손가락으로 이동·확대할 수 있습니다.';bar.style.width='100%';}
+     if(elapsed>=3.75){const pose=getFrontRecordPose();archiveGroup.position.copy(pose.position);archiveGroup.quaternion.copy(pose.quaternion);archiveGroup.scale.setScalar(pose.scale);homePose={position:pose.position.clone(),quaternion:pose.quaternion.clone(),scale:pose.scale};opened=true;opening=false;frontView.style.display='flex';recordControls.style.display='none';pageCorner.style.display='block';leftTurn.style.display='block';setPage(0);hint.textContent='사진을 누르면 사진만 크게 볼 수 있습니다. 기록지는 손가락으로 이동·확대할 수 있습니다.';bar.style.width='100%';}
     }
     function reset(){
      root.rotation.set(0,0,0);root.scale.setScalar(1);
-     opened=false;opening=false;pageTransition=null;pageTurning=false;archiveCard.position.x=0;restart.style.display='none';frontView.style.display='none';recordControls.style.display='none';pageCorner.style.display='none';leftTurn.style.display='none';photoModal.style.display='none';photoOnly=false;archiveGroup.visible=true;pageTurning=false;if(turnPivot){archiveGroup.remove(turnPivot);turnPivot=null;turnMesh=null;}setPage(0);frontAlign=null;homePose=null;bar.style.width='0';hint.textContent='캡슐을 길게 누르면 개봉합니다 · 드래그하면 회전합니다';
+     opened=false;opening=false;pageTransition=null;pageTurning=false;archiveCard.position.x=0;frontView.style.display='none';recordControls.style.display='none';pageCorner.style.display='none';leftTurn.style.display='none';photoModal.style.display='none';photoOnly=false;archiveGroup.visible=true;pageTurning=false;if(turnPivot){archiveGroup.remove(turnPivot);turnPivot=null;turnMesh=null;}setPage(0);frontAlign=null;homePose=null;bar.style.width='0';hint.textContent='캡슐을 길게 누르면 개봉합니다 · 드래그하면 회전합니다';
      panels.forEach(p=>{p.visible=true;p.position.copy(p.userData.home);p.rotation.copy(p.userData.homeRot);p.scale.setScalar(1);delete p.userData.vibed;p.material.opacity=1;});
      if(core){core.scale.setScalar(1);core.material.opacity=.4}
      streams.forEach(st=>{st.active=false;st.mat.opacity=0;});
      archiveMat.opacity=0;recordFlight=null;archiveGroup.position.set(0,0,0);archiveGroup.quaternion.identity();archiveGroup.scale.setScalar(.78);archiveGlow.intensity=0;activePointers.clear();gestureBase=null;
     }
-    restart.addEventListener('click',reset);
+    
     document.querySelector('#viewPhoto').addEventListener('click',showPhoto);document.querySelector('#closePhoto').addEventListener('click',closePhoto);pageCorner.addEventListener('click',()=>beginPageTurn(1));leftTurn.addEventListener('click',()=>beginPageTurn(-1));
 
     function alignRecordToCover(){
