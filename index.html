@@ -4208,18 +4208,11 @@ function startBrightProjectGame(){
   </div>
 </div>
 
-<!-- 카메라 기반 현장 AR 프로토타입 -->
-<div id="capsule-ar-overlay" aria-label="현장 AR 타임캡슐" style="display:none;position:fixed;inset:0;z-index:20000;background:#000;color:white">
-  <video id="capsule-ar-video" autoplay playsinline muted style="position:absolute;inset:0;width:100%;height:100%;object-fit:cover"></video>
-  <div class="ar-vignette"></div>
-  <div class="ar-top-label"><span>현장 AR · 타임캡슐</span><span id="ar-distance-label">위치 확인 중</span></div>
-  <div class="ar-object-wrap"><img src="./assets/capsules/lv1/map_marker.png" alt="가상 타임캡슐"><div class="ar-object-ring"></div><div class="ar-object-caption" id="ar-capsule-title">타임캡슐</div></div>
-  <div class="ar-bottom-panel"><p>카메라 화면에서 이 장소의 풍경을 살펴보세요. 화면 중앙에 가상 타임캡슐이 표시됩니다.</p><button class="btn" onclick="openCapsuleFromAR()">이 장소의 타임캡슐 열기</button><button class="btn btn-secondary" onclick="closeCapsuleAR()">AR 종료</button></div>
+<!-- 복원된 3D 현장 AR: Android Studio 시연 프로젝트를 별도 화면으로 연결 -->
+<div id="capsule-ar-overlay" aria-label="3D 현장 AR 타임캡슐" style="display:none;position:fixed;inset:0;z-index:20000;background:#000;color:white">
+  <iframe id="capsule-ar-frame" title="빛나고 밝은 3D 타임캡슐 AR" allow="camera; autoplay; fullscreen; accelerometer; gyroscope" allowfullscreen style="position:absolute;inset:0;width:100%;height:100%;border:0;background:#000"></iframe>
+  <button type="button" onclick="closeCapsuleAR()" aria-label="AR 종료" style="position:absolute;z-index:3;top:calc(env(safe-area-inset-top,0px) + 12px);right:14px;border:1px solid rgba(170,220,255,.8);border-radius:22px;padding:10px 15px;background:rgba(4,18,36,.82);color:#fff;font-size:13px;backdrop-filter:blur(8px)">AR 종료 ✕</button>
 </div>
-
-<style>
-.project-guide-content{text-align:left;line-height:1.65;color:#24384b}.project-guide-content h4{margin:14px 0 4px;color:#245b8b}.project-guide-content p{margin:5px 0;font-size:13px}.project-guide-content .guide-note{margin-top:16px;padding:12px;background:#edf5fb;border-radius:10px;font-weight:600}.memory-form-label{display:block;text-align:left;font-size:12px;font-weight:700;margin:10px 0 4px}.form-status{font-size:11px;color:#526b80;background:#f0f5f8;padding:9px;border-radius:8px;margin:8px 0;text-align:left}.memory-list-heading{text-align:left;font-weight:700;margin:16px 0 6px}.capsule-memory-list{max-height:220px;overflow:auto;text-align:left}.capsule-memory-item{padding:10px;margin:7px 0;background:#f1f5f8;border-radius:9px;font-size:12px;white-space:pre-wrap}.capsule-memory-meta{font-size:10px;color:#708090;margin-top:5px}.ar-vignette{position:absolute;inset:0;pointer-events:none;background:linear-gradient(180deg,rgba(0,0,0,.48),transparent 25%,transparent 62%,rgba(0,0,0,.72))}.ar-top-label{position:absolute;top:env(safe-area-inset-top,12px);left:0;right:0;padding:18px;display:flex;justify-content:space-between;font-size:12px;letter-spacing:.08em}.ar-object-wrap{position:absolute;left:50%;top:44%;transform:translate(-50%,-50%);width:min(58vw,300px);height:min(48vh,360px);display:flex;align-items:center;justify-content:center;flex-direction:column;filter:drop-shadow(0 0 24px rgba(80,190,255,.85))}.ar-object-wrap img{max-width:100%;max-height:82%;object-fit:contain}.ar-object-ring{position:absolute;bottom:10%;width:72%;height:24px;border:1px solid rgba(110,220,255,.9);border-radius:50%;box-shadow:0 0 20px #45cfff;transform:perspective(180px) rotateX(65deg)}.ar-object-caption{margin-top:10px;font-size:13px;text-shadow:0 2px 8px #000}.ar-bottom-panel{position:absolute;left:14px;right:14px;bottom:calc(14px + env(safe-area-inset-bottom,0px));padding:14px;background:rgba(4,18,36,.82);border:1px solid rgba(100,210,255,.45);border-radius:14px;backdrop-filter:blur(12px)}.ar-bottom-panel p{font-size:12px;line-height:1.5}.ar-bottom-panel button{margin-top:7px}
-</style>
 
 
 <script id="bright-project-v2-rules">
@@ -4580,18 +4573,17 @@ async function openCapsuleAR(){
   if(typeof isFirstGPS!=='undefined' && isFirstGPS){alert('현재 위치를 확인하는 중입니다. GPS 위치 확인 후 다시 시도해 주세요.');return;}
   const dist=getDistanceFromLatLonInMeters(currentLat,currentLon,Number(activeCapsule.lat),Number(activeCapsule.lon));
   if(!Number.isFinite(dist)||dist>15){alert('타임캡슐 위치에서 15m 이내에 도착해야 현장 AR을 열 수 있습니다. 현재 거리: 약 '+Math.round(dist)+'m');return;}
-  if(!navigator.mediaDevices||!navigator.mediaDevices.getUserMedia){alert('이 브라우저에서는 카메라 접근을 지원하지 않습니다.');return;}
-  try{
-    capsuleARStream=await navigator.mediaDevices.getUserMedia({video:{facingMode:{ideal:'environment'}},audio:false});
-    const video=document.getElementById('capsule-ar-video');video.srcObject=capsuleARStream;await video.play();
-    document.getElementById('ar-capsule-title').textContent=activeCapsule.title||'타임캡슐';
-    document.getElementById('ar-distance-label').textContent='현장 확인 · '+Math.round(dist)+'m';
-    document.getElementById('capsule-ar-overlay').style.display='block';
-  }catch(err){console.error('[AR camera]',err);alert('카메라를 열 수 없습니다. 브라우저의 카메라 권한을 허용해 주세요.');}
+  const overlay=document.getElementById('capsule-ar-overlay');
+  const frame=document.getElementById('capsule-ar-frame');
+  if(!overlay||!frame){alert('3D AR 화면을 불러올 수 없습니다.');return;}
+  // Android Studio에서 완성·시연한 Three.js AR 화면을 별도 프레임으로 실행합니다.
+  const title=encodeURIComponent(activeCapsule.title||'타임캡슐');
+  frame.src='./ar/index.html?title='+title+'&capsuleId='+encodeURIComponent(activeCapsule.id||'');
+  overlay.style.display='block';
 }
 function closeCapsuleAR(){
-  if(capsuleARStream){capsuleARStream.getTracks().forEach(track=>track.stop());capsuleARStream=null;}
-  const video=document.getElementById('capsule-ar-video');if(video)video.srcObject=null;
+  const frame=document.getElementById('capsule-ar-frame');
+  if(frame){try{frame.contentWindow?.postMessage({type:'bright-ar-close'},'*');}catch(e){} frame.src='about:blank';}
   const overlay=document.getElementById('capsule-ar-overlay');if(overlay)overlay.style.display='none';
 }
 function openCapsuleFromAR(){closeCapsuleAR();startMission();}

@@ -1,0 +1,580 @@
+<!doctype html>
+<html lang="ko">
+<head>
+    <meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no">
+    <title>빛나고 밝은 — 타임캡슐 기록지 테스트 v5</title>
+    <style>
+        *{box-sizing:border-box}html,body{margin:0;width:100%;height:100%;overflow:hidden;background:transparent;color:#eef6ff;font-family:system-ui,sans-serif}
+        #stage{position:absolute;inset:0}canvas{display:block}
+        #top{position:absolute;top:16px;left:16px;right:16px;display:flex;justify-content:space-between;align-items:center;pointer-events:none}
+        #title{font-size:14px;letter-spacing:.08em;color:#cfe8ff;text-shadow:0 0 12px #299dff}
+        #hint{position:absolute;bottom:24px;left:16px;right:16px;text-align:center;font-size:14px;color:#d8e8ff;text-shadow:0 1px 8px #000;pointer-events:none}
+        #progress{position:absolute;bottom:66px;left:15%;width:70%;height:3px;background:#20304c;border-radius:5px;overflow:hidden}
+        #bar{height:100%;width:0;background:linear-gradient(90deg,#38d9ff,#8c6bff,#f3aaff);box-shadow:0 0 12px #62caff}
+        #restart{display:none;position:absolute;bottom:105px;left:50%;transform:translateX(-50%);border:1px solid #83dfff;background:#102544cc;color:#eafaff;border-radius:24px;padding:10px 20px}
+        #frontView{display:none;position:absolute;z-index:12;pointer-events:auto;right:18px;bottom:96px;width:54px;height:54px;border:1px solid #8bdfff;border-radius:16px;background:rgba(12,34,62,.88);color:#eafaff;box-shadow:0 0 18px #38bfff44;align-items:center;justify-content:center;touch-action:manipulation}
+        #frontView:active{transform:scale(.94);background:#1a4970}
+        #frontView svg{width:30px;height:30px}
+        #stage,canvas{touch-action:none}
+        #recordControls{display:none!important;position:absolute;left:12px;right:12px;bottom:105px;z-index:5;display:none;justify-content:center;gap:8px;pointer-events:auto}
+        #recordControls button,#photoModal button{border:1px solid #b8d9e8;background:#102544ee;color:#f2f8ff;border-radius:22px;padding:10px 14px;font-size:13px}
+        #pageLabel{align-self:center;color:#fff;background:#071326cc;padding:8px 12px;border-radius:18px;font-size:12px}
+        #photoModal{display:none;position:absolute;inset:0;z-index:20;background:#02040bf2;align-items:center;justify-content:center;flex-direction:column;padding:18px;gap:14px}
+        #photoModal img{width:min(92vw,1100px);max-height:78vh;aspect-ratio:1.58;object-fit:cover;object-position:center 43%;border:1px solid #b9a17b;box-shadow:0 8px 40px #000;background:#080808}
+        #pageCorner,#leftTurn{display:none;position:absolute;z-index:7;width:24px;height:30px;padding:0;border:0;background:transparent;color:#4a2b17;font-family:Georgia,serif;font-size:29px;line-height:28px;font-weight:400;border-radius:0;box-shadow:none;touch-action:manipulation;cursor:pointer;text-align:center;text-shadow:0 1px 1px rgba(255,245,220,.55)}
+        #pageCorner:active,#leftTurn:active{transform:scale(.9);background:transparent;color:#3f2b19}
+        #photoModal .actions{display:flex;gap:10px;flex-wrap:wrap;justify-content:center}
+        #photoModal .note{font-size:12px;color:#c5d3e5;text-align:center}
+        #loading{position:absolute;inset:0;display:grid;place-items:center;color:#cceaff;background:rgba(5,7,17,.35)}
+        #guestbookPanel{display:none;position:fixed;z-index:25;left:50%;top:auto;bottom:22vh;transform:translateX(-50%);width:auto;height:auto;overflow:visible;padding:0;border:0;background:transparent;box-shadow:none;color:#3a2414;pointer-events:none;white-space:nowrap}
+        #guestbookPanel #openGuestbookForm{display:inline-flex;align-items:center;justify-content:center;white-space:nowrap;min-width:0;width:auto;height:auto;padding:12px 24px;border:1px solid #98724b;border-radius:999px;background:rgba(247,235,211,.97);color:#4b2e18;font:600 16px/1.2 Georgia,"Noto Serif KR",serif;pointer-events:auto;box-shadow:0 3px 12px #0005}
+        #guestbookPanel textarea,#guestbookPanel input{display:block;width:100%;margin:7px 0;padding:10px;border:1px solid #8da9bd;border-radius:9px;background:#f8fbff;color:#160900;font:600 15px/1.45 system-ui,sans-serif}
+        #guestbookPanel textarea{min-height:68px;resize:vertical}
+        #guestbookForm{display:none;position:fixed;z-index:30;left:50%;top:50%;transform:translate(-50%,-50%);width:min(88vw,420px);max-height:78vh;overflow:auto;padding:16px;border:1px solid #b9a17b;border-radius:14px;background:rgba(12,27,43,.97);box-shadow:0 14px 44px #000b;pointer-events:auto}
+        #guestbookForm:before{content:'기억 남기기';display:block;color:#f5e7cc;font-weight:800;font-size:17px;margin-bottom:8px}
+        #guestbookActions{display:flex;gap:8px;justify-content:flex-end}\n        #entryActionMenu button{border:1px solid #c6a77a;border-radius:10px;padding:10px 12px;background:#f3e5c9;color:#3d2817;font-weight:700;font-size:15px}
+        #guestbookEntries{display:none!important}
+
+
+
+        .gb-replies{margin:4px 0 0 10px;padding-left:8px;border-left:1px solid rgba(112,75,42,.5);display:grid;gap:4px}
+        .gb-reply{font-family:Georgia,'Noto Serif KR',serif;font-size:var(--record-body-font-size,10px);font-weight:700;line-height:1.35;color:#160900;white-space:pre-wrap;overflow-wrap:anywhere}.gb-reply-actions{display:inline-flex;gap:3px;margin-left:5px}.gb-reply-actions button{padding:2px 4px!important;font-size:9px!important}
+        .gb-reply-form{display:none;position:fixed;z-index:31;pointer-events:auto;left:50%;top:50%;transform:translate(-50%,-50%);width:min(86vw,360px);padding:12px;border-radius:12px;background:rgba(12,27,43,.97);box-shadow:0 12px 38px #000b;pointer-events:auto}
+        .gb-reply-form input{font-size:13px!important}.gb-empty{font-size:12px;color:#65492d;padding:5px;font-family:Georgia,serif}
+        #openGuestbookForm{position:absolute;left:0;bottom:0;pointer-events:auto}
+
+        /* v4: compact, aligned guestbook launcher outside the record sheet */
+        #guestbookPanel{
+          position:fixed!important;left:8vw!important;right:auto!important;
+          top:auto!important;bottom:29vh!important;transform:none!important;
+          width:auto!important;height:auto!important;padding:0!important;
+          display:none;z-index:26!important;pointer-events:none!important;
+          white-space:nowrap!important;
+        }
+        #guestbookPanel #openGuestbookForm{
+          position:static!important;left:auto!important;bottom:auto!important;
+          display:inline-flex!important;flex-direction:row!important;align-items:center!important;
+          justify-content:flex-start!important;gap:8px!important;
+          width:auto!important;min-width:0!important;height:38px!important;
+          padding:0!important;border:0!important;border-radius:0!important;
+          background:transparent!important;box-shadow:none!important;
+          color:#4b2e18!important;font:500 12px/1 Georgia,"Noto Serif KR",serif!important;
+          pointer-events:auto!important;
+        }
+        #guestbookPanel #openGuestbookForm .gb-plus{
+          display:inline-flex;align-items:center;justify-content:center;
+          width:34px;height:34px;border:1px solid #98724b;border-radius:50%;
+          background:rgba(247,235,211,.97);font:400 25px/1 Georgia,serif;
+          box-shadow:0 2px 7px #0003;
+        }
+        #guestbookPanel #openGuestbookForm .gb-write-label{
+          display:inline-block;font-size:12px;letter-spacing:-.2px;
+        }
+        #guestbookForm{
+          width:min(84vw,360px)!important;max-height:48vh!important;
+          top:43%!important;transform:translate(-50%,-43%)!important;
+          overflow-y:auto!important;box-sizing:border-box!important;
+          padding:12px!important;
+        }
+        #guestbookForm:before{font-size:15px!important;margin-bottom:6px!important}
+        #guestbookForm input{
+          box-sizing:border-box!important;width:100%!important;height:40px!important;
+          margin:5px 0!important;padding:8px 10px!important;
+          font:500 13px/1.3 system-ui,sans-serif!important;
+        }
+        #guestbookForm textarea{
+          box-sizing:border-box!important;width:100%!important;height:62px!important;
+          min-height:62px!important;max-height:90px!important;resize:none!important;
+          margin:5px 0!important;padding:8px 10px!important;
+          font:500 13px/1.4 system-ui,sans-serif!important;
+        }
+        #guestbookActions{gap:6px!important;margin-top:7px!important}
+        #guestbookActions button{
+          padding:8px 12px!important;font-size:13px!important;min-height:36px!important;
+        }
+
+    </style>
+</head>
+<body>
+<video id="cameraFeed" autoplay playsinline muted style="position:absolute;inset:0;width:100%;height:100%;object-fit:cover;z-index:0"></video><div id="stage" style="z-index:1"></div><div id="loading">3D 라이브러리와 타임캡슐 모델을 불러오는 중입니다…</div>
+<div id="top"><div id="title">BRIGHT AND SHINING · TIME CAPSULE</div><div>3D OPENING TEST</div></div>
+<div id="progress"><div id="bar"></div></div>
+<div id="hint">캡슐을 길게 누르면 개봉합니다 · 드래그하면 회전합니다</div>
+
+<button id="frontView" aria-label="표지로 돌아가기" title="처음 표지로 돌아가기"><svg viewBox="0 0 48 48" fill="none" stroke="currentColor" stroke-width="2.8" stroke-linecap="round" stroke-linejoin="round"><rect x="11" y="9" width="26" height="30" rx="2"/><path d="M5 16V8h8M43 16V8h-8M5 32v8h8M43 32v8h-8"/></svg></button>
+<button id="restart">다시 보기</button>
+<button id="leftTurn" title="이전 페이지" aria-label="이전 페이지">‹</button><button id="pageCorner" title="다음 페이지" aria-label="다음 페이지">›</button>
+<div id="recordControls"><button id="prevPage">이전 페이지</button><span id="pageLabel">표지 · 1 / 3</span><button id="nextPage">다음 페이지</button><button id="viewPhoto">사진 크게 보기</button></div>
+<div id="photoModal"><img id="largePhoto" src="./assets/archive_photo_original.jpg" alt="기록지 사진 원본"><div class="note">샘플 사진 원본 · 실제 아카이브 사진으로 교체 예정</div><div class="actions"><a id="downloadPhoto" href="./assets/archive_photo_original.jpg" download="gwangmyeong_archive_photo.jpg"><button>사진 원본 저장</button></a><button id="closePhoto">기록지로 돌아가기</button></div></div>
+<div id="entryActionMenu" style="display:none;position:fixed;z-index:40;left:50%;top:50%;transform:translate(-50%,-50%);width:min(84vw,340px);padding:18px;border:1px solid #b9a17b;border-radius:16px;background:rgba(12,27,43,.98);box-shadow:0 14px 44px #000b;color:#f5e7cc;text-align:center">
+    <div id="entryActionTitle" style="font-size:15px;line-height:1.5;margin-bottom:14px"></div>
+    <div style="display:grid;grid-template-columns:1fr 1fr;gap:9px">
+        <button id="replyEntryBtn" type="button">답글</button>
+        <button id="editEntryBtn" type="button">수정</button>
+        <button id="deleteEntryBtn" type="button">삭제</button>
+        <button id="closeEntryMenu" type="button">취소</button>
+    </div>
+</div>
+<div id="guestbookPanel" aria-hidden="true">
+    <form id="guestbookForm">
+        <input id="guestbookName" maxlength="20" placeholder="닉네임 (선택)" aria-label="닉네임">
+        <textarea id="guestbookMessage" maxlength="240" placeholder="이 장소에 대한 기억이나 이야기를 남겨주세요." required aria-label="방명록 내용"></textarea>
+        <input id="guestbookPassword" type="password" minlength="4" maxlength="32" placeholder="비밀번호 (비로그인 작성자용, 4자 이상)" autocomplete="new-password">
+        <div id="guestbookActions"><button id="cancelGuestbook" type="button">취소</button><button type="submit">기록 남기기</button></div>
+    </form>
+</div>
+<script type="module">
+    import * as THREE from 'https://esm.sh/three@0.160.0?bundle';
+    import {GLTFLoader} from 'https://esm.sh/three@0.160.0/examples/jsm/loaders/GLTFLoader.js?bundle';
+    const cameraFeed=document.querySelector('#cameraFeed');
+    const arParams=new URLSearchParams(location.search);
+    const selectedCapsuleTitle=arParams.get('title');
+    if(selectedCapsuleTitle)document.querySelector('#title').textContent=selectedCapsuleTitle;
+    let arCameraStream=null;
+    addEventListener('message',e=>{if(e.data?.type==='bright-ar-close'){if(arCameraStream){arCameraStream.getTracks().forEach(t=>t.stop());arCameraStream=null;}cameraFeed.srcObject=null;}});
+    addEventListener('pagehide',()=>{if(arCameraStream)arCameraStream.getTracks().forEach(t=>t.stop());});
+    (async()=>{try{arCameraStream=await navigator.mediaDevices.getUserMedia({video:{facingMode:{ideal:'environment'}},audio:false});cameraFeed.srcObject=arCameraStream;await cameraFeed.play();}catch(e){document.querySelector('#hint').textContent='카메라 권한을 허용해 주세요: '+e.message;}})();
+    const stage=document.querySelector('#stage'),hint=document.querySelector('#hint'),bar=document.querySelector('#bar'),restart=document.querySelector('#restart'),frontView=document.querySelector('#frontView'),loading=document.querySelector('#loading');
+    const leftTurn=document.querySelector('#leftTurn'),recordControls=document.querySelector('#recordControls'),pageLabel=document.querySelector('#pageLabel'),photoModal=document.querySelector('#photoModal'),largePhoto=document.querySelector('#largePhoto'),pageCorner=document.querySelector('#pageCorner');
+    const guestbookPanel=document.querySelector('#guestbookPanel'),guestbookForm=document.querySelector('#guestbookForm'),guestbookMessage=document.querySelector('#guestbookMessage'),guestbookName=document.querySelector('#guestbookName'),guestbookEntriesEl=document.querySelector('#guestbookEntries'),guestbookPassword=document.querySelector('#guestbookPassword');
+    const scene=new THREE.Scene();scene.background=null;
+    const camera=new THREE.PerspectiveCamera(38,innerWidth/innerHeight,.1,100);camera.position.set(0,0,6.2);
+    const renderer=new THREE.WebGLRenderer({antialias:true,alpha:true});renderer.setClearColor(0x000000,0);renderer.setPixelRatio(Math.min(devicePixelRatio,2));renderer.setSize(innerWidth,innerHeight);renderer.outputColorSpace=THREE.SRGBColorSpace;renderer.toneMapping=THREE.ACESFilmicToneMapping;renderer.toneMappingExposure=1.25;stage.appendChild(renderer.domElement);
+    scene.add(new THREE.AmbientLight(0x8cbfff,1.8));
+    const key=new THREE.PointLight(0x63cfff,85,20);key.position.set(-3,3,4);scene.add(key);
+    const violet=new THREE.PointLight(0x906aff,65,18);violet.position.set(3,-2,2);scene.add(violet);
+
+    const root=new THREE.Group();scene.add(root);
+    let panels=[],core=null,opened=false,opening=false,openStart=0,dragging=false,pressTimer=null,holdTriggered=false,lastX=0,lastY=0,downX=0,downY=0,rotating=false;
+    const activePointers=new Map();let gestureBase=null,frontAlign=null;
+    const clock=new THREE.Clock();
+    const loader=new GLTFLoader();
+    const streams=[];
+    const dirs=[new THREE.Vector3(-.85,-.72,.18),new THREE.Vector3(.82,-.8,-.12),new THREE.Vector3(-.55,.72,.12),new THREE.Vector3(.62,.68,-.15)];
+    const archiveGroup=new THREE.Group();scene.add(archiveGroup);
+    const archiveTexture=new THREE.TextureLoader().load('./assets/archive_record_sample.png');
+    archiveTexture.colorSpace=THREE.SRGBColorSpace;
+    const archiveMat=new THREE.MeshBasicMaterial({map:archiveTexture,transparent:true,opacity:0,side:THREE.DoubleSide,depthWrite:false});
+    // One landscape archival sheet: photograph, paper, and handwritten record are a single object.
+    const archiveCard=new THREE.Mesh(new THREE.PlaneGeometry(1.46,1.113),archiveMat);archiveCard.position.set(0,0,.78);archiveGroup.add(archiveCard);
+    let currentPage=0, pageTurning=false, turnPivot=null, turnMesh=null, turnStart=0, turnDirection=1, turnGeometry=null, turnBase=null, turnOldTex=null, homePose=null, photoOnly=false; const raycaster=new THREE.Raycaster(), pointerNdc=new THREE.Vector2();
+    const pagePaperImage=new Image();pagePaperImage.src='./assets/archive_page_paper.png';
+function getGuestbookEntries(){try{return JSON.parse(localStorage.getItem('brightShiningGuestbook')||'[]').map((e,i)=>({...e,id:e.id||('legacy-'+i)}));}catch(e){return [];}}
+    function saveGuestbookEntries(entries){try{localStorage.setItem('brightShiningGuestbook',JSON.stringify(entries));return true;}catch(e){hint.textContent='방명록을 저장하지 못했습니다.';return false;}}
+    function guestbookPages(){
+     const all=getGuestbookEntries();
+     const roots=all.filter(e=>!e.replyTo);
+     const groups=roots.map(entry=>({entry,replies:all.filter(r=>r.replyTo===entry.id)}));
+     // Orphaned replies remain visible as independent notes rather than disappearing.
+     all.filter(e=>e.replyTo&&!roots.some(r=>r.id===e.replyTo)).forEach(entry=>groups.push({entry,replies:[]}));
+     const pages=[];let page=[],used=0,pageNumber=0;
+     const c=document.createElement('canvas'),ctx=c.getContext('2d');
+     ctx.font='bold 28px Georgia, "Noto Serif KR", serif';
+     const maxWidth=1030,lineHeight=40,entryGap=24;
+     // 첫 방명록 장은 제목과 안내문을 위한 공간을 남기고, 이후 장은 기록만 이어집니다.
+     const capacity=()=>pageNumber===0?430:720;
+     function wrap(text){
+      const lines=[];let line='';
+      for(const ch of String(text||'')){
+       if(ch==='\n'){lines.push(line);line='';continue;}
+       if(line&&ctx.measureText(line+ch).width>maxWidth){lines.push(line);line=ch;}else line+=ch;
+      }
+      if(line||!lines.length)lines.push(line);return lines;
+     }
+     groups.forEach(group=>{
+      const mainLines=wrap(group.entry.message);
+      const replyItems=group.replies.map(entry=>({entry,lines:wrap(entry.message)}));
+      const height=38+mainLines.length*40+replyItems.reduce((n,r)=>n+27+r.lines.length*34,0)+entryGap;
+      if(page.length&&used+height>capacity()){pages.push(page);page=[];used=0;pageNumber++;}
+      page.push({entry:group.entry,lines:mainLines,replies:replyItems});used+=height;
+     });
+     if(page.length||!pages.length)pages.push(page);
+     return pages;
+    }
+    function guestbookMaxPage(){return 1+guestbookPages().length;}
+    function makePageTexture(page){
+     const c=document.createElement('canvas');c.width=1448;c.height=1086;const x=c.getContext('2d');
+     if(pagePaperImage.complete && pagePaperImage.naturalWidth){x.drawImage(pagePaperImage,0,0,c.width,c.height);}else{x.fillStyle='#d8bd8e';x.fillRect(0,0,c.width,c.height);}
+     x.textBaseline='alphabetic';
+     if(page===1){
+      x.fillStyle='#100700';x.font='bold 58px Georgia, "Noto Serif KR", serif';
+      x.fillText('기록의 뒷이야기',210,260);
+      x.strokeStyle='#78301b';x.lineWidth=3;x.beginPath();x.moveTo(205,300);x.lineTo(900,286);x.stroke();
+      x.fillStyle='#140900';x.font='bold 37px Georgia, "Noto Serif KR", serif';
+      const lines=['이 사진에 담긴 장소와 모습, 그리고 사람들의 이야기를 기록합니다.','촬영 시기와 장소, 사진에 얽혀있는 당시의 일상과 변화를','함께 정리하여 기억을 이어갑니다. 지금은 어떤 모습으로','변해 있는지, 그 변화를 통해 이곳의 시간을 다시 돌아봅니다.'];
+      lines.forEach((t,i)=>x.fillText(t,210,390+i*76));
+      x.fillStyle='#1b0b03';x.font='bold italic 29px Georgia,serif';x.fillText('ARCHIVE NOTE',210,940);
+     }else{
+      const firstGuestbookPage=page===2;
+      const pageItems=guestbookPages()[page-2]||[];
+      let y=firstGuestbookPage?500:270;
+      if(firstGuestbookPage){
+       x.fillStyle='#241006';x.font='bold 48px Georgia, "Noto Serif KR", serif';
+       x.fillText('이 장소를 기억하는 사람들',210,205);
+       x.strokeStyle='#78301b';x.lineWidth=2.5;x.beginPath();x.moveTo(205,230);x.lineTo(1125,230);x.stroke();
+       x.fillStyle='#4b3523';x.font='30px Georgia, "Noto Serif KR", serif';
+       x.fillText('서로 다른 사람들의 기억을 모아 이 장소의 새로운 역사가 됩니다.',210,300);
+       x.fillText('추억을 나눠주세요.',210,365);
+       x.font='25px Georgia, "Noto Serif KR", serif';
+       x.fillText('빈 곳을 누르면 기억을 남길 수 있고, 작성된 글을 누르면 답글을 남길 수 있습니다.',210,415);
+       x.strokeStyle='#8b6241';x.lineWidth=2;x.beginPath();x.moveTo(205,450);x.lineTo(1240,450);x.stroke();
+      }
+      pageItems.forEach(({entry,lines,replies})=>{
+       x.fillStyle='#241006';x.font='bold 28px Georgia, "Noto Serif KR", serif';
+       x.fillText(`${entry.name||'익명의 방문자'} · ${entry.date||''}`,210,y);
+       y+=38;
+       x.fillStyle='#160900';x.font='bold 30px Georgia, "Noto Serif KR", serif';
+       lines.forEach(line=>{x.fillText(line,210,y);y+=40;});
+       replies.forEach(reply=>{
+        y+=8;x.fillStyle='#241006';x.font='bold 24px Georgia, "Noto Serif KR", serif';
+        x.fillText(`↳ ${reply.entry.name||'익명의 방문자'} · ${reply.entry.date||''}`,245,y);y+=31;
+        x.fillStyle='#160900';x.font='bold 26px Georgia, "Noto Serif KR", serif';
+        reply.lines.forEach(line=>{x.fillText(line,270,y);y+=34;});
+       });
+       y+=24;
+      });
+      x.fillStyle='#241006';x.font='bold italic 27px Georgia,serif';x.fillText('VISITOR MEMORIES',210,1010);
+      x.strokeStyle='#321707';x.lineWidth=1.8;x.beginPath();x.moveTo(210,1024);x.lineTo(650,1024);x.stroke();
+     }
+     const tex=new THREE.CanvasTexture(c);tex.colorSpace=THREE.SRGBColorSpace;return tex;
+    }
+    let guestbookMode='new',guestbookTargetId=null,guestbookPendingAction=null;
+    function openGuestbook(mode='new',entry=null){
+     guestbookMode=mode;guestbookTargetId=entry?.id||null;
+     guestbookPanel.style.display='block';
+     guestbookForm.reset();
+     guestbookName.placeholder=mode==='reply'?'닉네임 (선택)':'닉네임 (선택)';
+     guestbookMessage.placeholder=mode==='reply'?'이 기록에 답글을 남겨주세요.':'이 장소에 대한 기억이나 이야기를 남겨주세요.';
+     if(mode==='edit'&&entry){guestbookName.value=entry.name||'';guestbookMessage.value=entry.message||'';}
+     guestbookPassword.placeholder=(mode==='edit'||mode==='delete')?'작성 시 설정한 비밀번호':'비밀번호 (비로그인 작성자용, 4자 이상)';
+     guestbookForm.style.display='block';
+    }
+    let selectedGuestbookEntry=null;
+    function handleRecordTap(e){
+     if(!opened||currentPage<2||photoOnly||pageTurning||frontAlign)return false;
+     pointerNdc.x=(e.clientX/innerWidth)*2-1;pointerNdc.y=-(e.clientY/innerHeight)*2+1;
+     raycaster.setFromCamera(pointerNdc,camera);
+     const hit=raycaster.intersectObject(archiveCard)[0];if(!hit||!hit.uv)return false;
+     const px=hit.uv.x*1448,py=(1-hit.uv.y)*1086;
+     // Tap any unused writing area to compose a new memory. The lower edge is kept clear for the page mark.
+     if(px<170||px>1320||py<170||py>970)return false;
+     const items=guestbookPages()[currentPage-2]||[];let y=currentPage===2?500:270,chosen=null;
+     for(const item of items){
+      const mainTop=y-34,mainBottom=y+38+item.lines.length*40;
+      if(py>=mainTop&&py<=mainBottom){chosen=item.entry;break;}
+      y=mainBottom+8;
+      for(const reply of item.replies){
+       const replyTop=y-27,replyBottom=y+31+reply.lines.length*34;
+       if(py>=replyTop&&py<=replyBottom){chosen=reply.entry;break;}
+       y=replyBottom+8;
+      }
+      if(chosen)break;y+=24;
+     }
+     if(chosen){
+      selectedGuestbookEntry=chosen;
+      document.querySelector('#entryActionTitle').textContent=(chosen.message||'').slice(0,70);
+      document.querySelector('#entryActionMenu').style.display='block';
+     }else{
+      openGuestbook('new');guestbookMessage.focus();
+     }
+     return true;
+    }
+    function renderGuestbookEntries(){ /* 기록은 종이 위에 직접 표시합니다. */ }
+    function setPage(n){currentPage=Math.max(0,Math.min(guestbookMaxPage(),n));if(currentPage===0)archiveMat.map=archiveTexture;else archiveMat.map=makePageTexture(currentPage);archiveMat.needsUpdate=true;pageLabel.textContent='';guestbookPanel.style.display='none';guestbookForm.style.display='none';hint.textContent=currentPage===0?'표지의 사진을 누르면 사진만 따로 볼 수 있습니다.':currentPage===1?'사진에 담긴 장소의 이야기를 확인하는 페이지입니다.':'기록지의 빈 곳을 누르면 새로운 기억을 남길 수 있습니다.';}
+    function showPhoto(){
+     largePhoto.src='./assets/archive_photo_original.jpg';const dl=document.querySelector('#downloadPhoto');dl.href='./assets/archive_photo_original.jpg';dl.download='gwangmyeong_archive_photo.jpg';
+     photoOnly=true;archiveGroup.visible=false;pageCorner.style.display='none';leftTurn.style.display='none';recordControls.style.display='none';frontView.style.display='none';guestbookPanel.style.display='none';photoModal.style.display='flex';
+    }
+    function closePhoto(){photoOnly=false;photoModal.style.display='none';archiveGroup.visible=true;recordControls.style.display='none';frontView.style.display='flex';guestbookPanel.style.display='none';updatePageCornerPosition();}
+    function isPhotoHit(e){pointerNdc.x=(e.clientX/innerWidth)*2-1;pointerNdc.y=-(e.clientY/innerHeight)*2+1;raycaster.setFromCamera(pointerNdc,camera);const hit=raycaster.intersectObject(archiveCard)[0];if(!hit||!hit.uv)return false;const u=hit.uv.x,v=hit.uv.y;return u>.12&&u<.90&&v>.43&&v<.96;}
+    let pageTransition=null;
+    function beginPageTurn(direction){
+     if(!opened||pageTurning||photoOnly||frontAlign)return;const next=currentPage+direction;if(next<0||next>guestbookMaxPage())return;
+     pageTurning=true;turnStart=performance.now();turnDirection=direction;turnOldTex=archiveMat.map;setPage(next);archiveMat.opacity=.12;playPageSound();
+     pageTransition={from:turnOldTex,to:archiveMat.map,start:performance.now(),duration:420,direction};
+    }
+    function updatePageTurn(){
+     if(!pageTurning||!pageTransition)return;const q=Math.min(1,(performance.now()-pageTransition.start)/pageTransition.duration);const e=q*q*(3-2*q);
+     // 뒷면이나 뒤집힌 종이는 보여주지 않고, 종이 표면의 짧은 슬라이드와 페이드로 다음 면만 깔끔하게 전환
+     archiveCard.position.x=pageTransition.direction>0?-.10*(1-e):.10*(1-e);archiveMat.opacity=.12+.88*e;
+     if(q>=1){archiveCard.position.x=0;archiveMat.opacity=1;pageTurning=false;pageTransition=null;turnOldTex=null;}
+    }
+    let pageAudioCtx=null;
+    function playPageSound(){
+     try{
+      pageAudioCtx=pageAudioCtx||new (window.AudioContext||window.webkitAudioContext)();
+      if(pageAudioCtx.state==='suspended')pageAudioCtx.resume();
+      const ctx=pageAudioCtx,now=ctx.currentTime,dur=1.05,n=Math.floor(ctx.sampleRate*dur);
+      const buffer=ctx.createBuffer(1,n,ctx.sampleRate),data=buffer.getChannelData(0);
+      // 종이 한 장이 부드럽게 쓸려 넘어가는 소리: 완만한 시작과 끝, 저역 중심의 연속 마찰음
+      for(let i=0;i<n;i++){
+       const t=i/n;
+       const envelope=Math.pow(Math.sin(Math.PI*t),1.7)*(0.72+0.18*Math.sin(2*Math.PI*1.15*t));
+       data[i]=(Math.random()*2-1)*Math.max(0,envelope)*0.42;
+      }
+      const src=ctx.createBufferSource(),filter=ctx.createBiquadFilter(),gain=ctx.createGain();
+      src.buffer=buffer;filter.type='lowpass';filter.frequency.setValueAtTime(820,now);filter.Q.value=.22;
+      gain.gain.setValueAtTime(.0001,now);gain.gain.linearRampToValueAtTime(.022,now+.28);gain.gain.setValueAtTime(.021,now+.62);gain.gain.exponentialRampToValueAtTime(.0001,now+dur);
+      src.connect(filter);filter.connect(gain);gain.connect(ctx.destination);src.start(now);src.stop(now+dur);
+     }catch(e){}
+    }
+
+    const archiveGlow=new THREE.PointLight(0x62cfff,0,5);archiveGlow.position.set(0,0,.55);archiveGroup.add(archiveGlow);archiveGroup.scale.setScalar(.78);
+    let photoStart=new THREE.Vector3();
+    const photoStartQuat=new THREE.Quaternion();
+    let recordFlight=null;
+    function getFrontRecordPose(){const viewDir=new THREE.Vector3();camera.getWorldDirection(viewDir);const targetScale=.82;const targetCenter=camera.position.clone().addScaledVector(viewDir,4.35);const targetPos=targetCenter.clone().addScaledVector(viewDir,.78*targetScale);return {position:targetPos,quaternion:camera.quaternion.clone(),scale:targetScale};}
+    const photoTilt=new THREE.Quaternion().setFromEuler(new THREE.Euler(THREE.MathUtils.degToRad(-14),THREE.MathUtils.degToRad(48),THREE.MathUtils.degToRad(9),'XYZ'));
+
+    function makeStream(panel,i){
+     const n=105,arr=new Float32Array(n*3),vels=[];
+     panel.updateWorldMatrix(true,false);const center=root.worldToLocal(panel.getWorldPosition(new THREE.Vector3()));
+     for(let j=0;j<n;j++){
+      arr[j*3]=center.x+(Math.random()-.5)*.22;arr[j*3+1]=center.y+(Math.random()-.5)*.22;arr[j*3+2]=center.z+(Math.random()-.5)*.22;
+      const v=dirs[i].clone().multiplyScalar(.45+Math.random()*.95);v.add(new THREE.Vector3((Math.random()-.5)*.9,(Math.random()-.5)*.8,(Math.random()-.5)*.8));vels.push(v);
+     }
+     const geo=new THREE.BufferGeometry();geo.setAttribute('position',new THREE.BufferAttribute(arr,3));
+     const mat=new THREE.PointsMaterial({color:[0x7bdcff,0x8baaff,0xc1a5ff,0x9cf4ff][i],size:.035,transparent:true,opacity:0,blending:THREE.AdditiveBlending,depthWrite:false});
+     const pts=new THREE.Points(geo,mat);root.add(pts);streams.push({geo,mat,vels,positions:arr,active:false,start:0});
+    }
+    loader.load('./assets/TimeCapsule_Openable_Luminous_2-3_Gradient.glb',g=>{
+     const model=g.scene;model.scale.setScalar(1.05);
+     model.traverse(o=>{if(!o.isMesh)return;
+      if(o.name.startsWith('Capsule_Panel_')){o.userData.home=o.position.clone();o.userData.homeRot=o.rotation.clone();o.material=o.material.clone();o.material.transparent=true;o.material.opacity=1;panels.push(o);}
+      if(o.name==='Central_Light_Glow'){core=o;o.material=o.material.clone();}
+     });
+     root.add(model);panels.forEach((p,i)=>makeStream(p,i));loading.style.display='none';
+    },undefined,e=>{loading.textContent='3D 모델 또는 라이브러리 연결에 실패했습니다. 인터넷 연결과 GLB 파일 위치를 확인해 주세요.';console.error(e)});
+    const ease=t=>{t=Math.max(0,Math.min(1,t));return t*t*(3-2*t)};
+    function vibrate(ms=35){if(navigator.vibrate)navigator.vibrate(ms)}
+    function startOpening(){
+     if(opening||opened||panels.length===0)return;
+     opening=true;openStart=clock.elapsedTime;
+     root.updateWorldMatrix(true,false);
+     photoStart.copy(root.getWorldPosition(new THREE.Vector3()));
+     photoStartQuat.copy(root.quaternion).multiply(photoTilt);
+     archiveGroup.position.copy(photoStart);
+     archiveGroup.quaternion.copy(photoStartQuat);
+     archiveGroup.scale.setScalar(.78);
+     recordFlight=null;
+     hint.textContent='빛이 캡슐의 표면을 따라 흐릅니다…';vibrate(45)
+    }
+    function updateOpening(t){
+     const elapsed=t-openStart;bar.style.width=Math.min(100,elapsed/3.75*100)+'%';
+     panels.forEach((p,i)=>{
+      const start=.28+i*.24,local=elapsed-start,q=ease(local/1.45),d=dirs[i];
+      if(local>=0&&!p.userData.vibed){vibrate(26);p.userData.vibed=true;streams[i].active=true;streams[i].start=start;}
+      if(local>=0){
+       p.position.copy(p.userData.home).addScaledVector(d,1.75*q);p.position.y-=.55*q;
+       p.rotation.set(p.userData.homeRot.x+d.y*1.25*q,p.userData.homeRot.y+d.x*1.1*q,p.userData.homeRot.z+d.z*2.1*q);
+       const fade=1-ease((local-.25)/1.0);p.material.opacity=Math.max(0,fade);p.scale.setScalar(1-.32*q);
+       if(local>1.35)p.visible=false;
+      }
+     });
+     streams.forEach(st=>{if(!st.active)return;const age=Math.max(0,elapsed-st.start);
+      for(let j=0;j<st.vels.length;j++){const k=j*3,v=st.vels[j];st.positions[k]+=v.x*.016;st.positions[k+1]+=v.y*.016;st.positions[k+2]+=v.z*.016;v.multiplyScalar(.993);st.positions[k+1]-=.0018;}
+      st.geo.attributes.position.needsUpdate=true;st.mat.opacity=Math.max(0,.9-ease(age/1.85));st.mat.size=.028+Math.max(0,.025*(1-age/2));
+     });
+     if(core){const cq=ease((elapsed-.2)/.8);core.scale.setScalar(Math.max(.001,1-cq));core.material.transparent=true;core.material.opacity=Math.max(0,.4*(1-cq));}
+     const photoQ=ease((elapsed-1.25)/1.05);
+     archiveMat.opacity=photoQ;archiveGlow.intensity=photoQ*28;
+     // 기록지는 캡슐이 있던 자리에서 출발해, 몸체가 살짝 방향을 틀며 카메라 정면으로 부드럽게 다가옵니다.
+     const flightStart=2.25,flightDuration=1.35;
+     if(elapsed>=flightStart){
+      const pose=getFrontRecordPose();
+      const q=ease((elapsed-flightStart)/flightDuration);
+      const arc=Math.sin(Math.PI*q)*.20;
+      archiveGroup.position.lerpVectors(photoStart,pose.position,q);
+      archiveGroup.position.y+=arc;
+      archiveGroup.quaternion.copy(photoStartQuat).slerp(pose.quaternion,q);
+      archiveGroup.scale.setScalar(THREE.MathUtils.lerp(.78,pose.scale,q));
+     }
+     if(elapsed<1.2)hint.textContent='수정 면이 빛을 흩뿌리며 떨어져 나갑니다…';
+     else if(elapsed<2.25)hint.textContent='수정이 빛의 입자로 사라지고, 기록지가 모습을 드러냅니다…';
+     else if(elapsed<3.6)hint.textContent='기록지가 방향을 돌려 천천히 다가옵니다…';
+     if(elapsed>=3.75){const pose=getFrontRecordPose();archiveGroup.position.copy(pose.position);archiveGroup.quaternion.copy(pose.quaternion);archiveGroup.scale.setScalar(pose.scale);homePose={position:pose.position.clone(),quaternion:pose.quaternion.clone(),scale:pose.scale};opened=true;opening=false;restart.style.display='block';frontView.style.display='flex';recordControls.style.display='none';pageCorner.style.display='block';leftTurn.style.display='block';setPage(0);hint.textContent='사진을 누르면 사진만 크게 볼 수 있습니다. 기록지는 손가락으로 이동·확대할 수 있습니다.';bar.style.width='100%';}
+    }
+    function reset(){
+     root.rotation.set(0,0,0);root.scale.setScalar(1);
+     opened=false;opening=false;pageTransition=null;pageTurning=false;archiveCard.position.x=0;restart.style.display='none';frontView.style.display='none';recordControls.style.display='none';pageCorner.style.display='none';leftTurn.style.display='none';photoModal.style.display='none';photoOnly=false;archiveGroup.visible=true;pageTurning=false;if(turnPivot){archiveGroup.remove(turnPivot);turnPivot=null;turnMesh=null;}setPage(0);frontAlign=null;homePose=null;bar.style.width='0';hint.textContent='캡슐을 길게 누르면 개봉합니다 · 드래그하면 회전합니다';
+     panels.forEach(p=>{p.visible=true;p.position.copy(p.userData.home);p.rotation.copy(p.userData.homeRot);p.scale.setScalar(1);delete p.userData.vibed;p.material.opacity=1;});
+     if(core){core.scale.setScalar(1);core.material.opacity=.4}
+     streams.forEach(st=>{st.active=false;st.mat.opacity=0;});
+     archiveMat.opacity=0;recordFlight=null;archiveGroup.position.set(0,0,0);archiveGroup.quaternion.identity();archiveGroup.scale.setScalar(.78);archiveGlow.intensity=0;activePointers.clear();gestureBase=null;
+    }
+    restart.addEventListener('click',reset);
+    document.querySelector('#viewPhoto').addEventListener('click',showPhoto);document.querySelector('#closePhoto').addEventListener('click',closePhoto);pageCorner.addEventListener('click',()=>beginPageTurn(1));leftTurn.addEventListener('click',()=>beginPageTurn(-1));
+
+    function alignRecordToCover(){
+     if(!opened)return;
+     if(photoOnly)closePhoto();
+     pageTurning=false;pageTransition=null;archiveCard.position.x=0;archiveMat.opacity=1;
+     setPage(0);archiveGroup.visible=true;guestbookPanel.style.display='none';guestbookForm.style.display='none';
+     activePointers.clear();gestureBase=null;photoTapCandidate=false;photoTapStart=null;
+     const pose=getFrontRecordPose();
+     frontAlign={from:archiveGroup.quaternion.clone(),to:pose.quaternion.clone(),fromPos:archiveGroup.position.clone(),toPos:pose.position.clone(),fromScale:archiveGroup.scale.x,toScale:pose.scale,start:performance.now(),duration:650};
+     hint.textContent='기록지를 정면 표지로 정렬합니다…';
+    }
+    frontView.addEventListener('pointerdown',e=>{e.stopPropagation();});
+    frontView.addEventListener('click',e=>{e.preventDefault();e.stopPropagation();alignRecordToCover();});
+    let photoTapCandidate=false,photoTapStart=null;
+    function pointerDown(e){
+      if(opening||photoOnly||frontAlign)return;
+      e.preventDefault();
+      renderer.domElement.setPointerCapture?.(e.pointerId);
+
+      if(opened){
+        if(activePointers.size===0){
+          photoTapCandidate=currentPage===0&&isPhotoHit(e);
+          photoTapStart={x:e.clientX,y:e.clientY};
+        }else{
+          photoTapCandidate=false;photoTapStart=null;
+        }
+        activePointers.set(e.pointerId,{x:e.clientX,y:e.clientY});
+        if(activePointers.size===1){
+          gestureBase={kind:'record-move',x:e.clientX,y:e.clientY};
+        }else if(activePointers.size>=2){
+          const a=[...activePointers.values()];
+          gestureBase={
+            kind:'record-multi',
+            distance:Math.hypot(a[1].x-a[0].x,a[1].y-a[0].y),
+            angle:Math.atan2(a[1].y-a[0].y,a[1].x-a[0].x),
+            midX:(a[0].x+a[1].x)/2,midY:(a[0].y+a[1].y)/2,
+            scale:archiveGroup.scale.x,rotation:archiveGroup.rotation.clone()
+          };
+        }
+        return;
+      }
+
+      activePointers.set(e.pointerId,{x:e.clientX,y:e.clientY});
+      if(activePointers.size===1){
+        dragging=true;holdTriggered=false;rotating=false;
+        downX=lastX=e.clientX;downY=lastY=e.clientY;
+        gestureBase={kind:'capsule-rotate',x:e.clientX,y:e.clientY};
+        pressTimer=setTimeout(()=>{
+          if(dragging&&!rotating&&activePointers.size===1){holdTriggered=true;startOpening();}
+        },1200);
+      }else if(activePointers.size>=2){
+        clearTimeout(pressTimer);dragging=false;rotating=false;holdTriggered=true;
+        const a=[...activePointers.values()];
+        gestureBase={
+          kind:'capsule-multi',
+          distance:Math.hypot(a[1].x-a[0].x,a[1].y-a[0].y),
+          angle:Math.atan2(a[1].y-a[0].y,a[1].x-a[0].x),
+          scale:root.scale.x,rotation:root.rotation.clone()
+        };
+      }
+    }
+    function pointerMove(e){
+      if(photoOnly||frontAlign)return;
+      if(activePointers.has(e.pointerId)){
+        e.preventDefault();
+        activePointers.set(e.pointerId,{x:e.clientX,y:e.clientY});
+        const pts=[...activePointers.values()];
+
+        if(opened){
+          if(photoTapStart&&Math.hypot(e.clientX-photoTapStart.x,e.clientY-photoTapStart.y)>8){
+            photoTapCandidate=false;photoTapStart=null;
+          }
+          if(pts.length===1&&gestureBase?.kind==='record-move'){
+            const dx=e.clientX-gestureBase.x,dy=e.clientY-gestureBase.y;
+            const v=new THREE.Vector3(dx/innerWidth*camera.position.z*1.7,-dy/innerHeight*camera.position.z*1.7,0).applyQuaternion(camera.quaternion);
+            archiveGroup.position.add(v);gestureBase.x=e.clientX;gestureBase.y=e.clientY;
+          }else if(pts.length>=2&&gestureBase?.kind==='record-multi'){
+            const a=pts[0],b=pts[1],dist=Math.hypot(b.x-a.x,b.y-a.y),angle=Math.atan2(b.y-a.y,b.x-a.x),midX=(a.x+b.x)/2,midY=(a.y+b.y)/2;
+            archiveGroup.scale.setScalar(THREE.MathUtils.clamp(gestureBase.scale*(dist/Math.max(1,gestureBase.distance)),.18,2.4));
+            archiveGroup.rotation.copy(gestureBase.rotation);archiveGroup.rotation.z+=angle-gestureBase.angle;
+            archiveGroup.rotation.y+=(midX-gestureBase.midX)/innerWidth*2.2;archiveGroup.rotation.x+=(midY-gestureBase.midY)/innerHeight*2.2;
+          }
+          return;
+        }
+
+        if(pts.length>=2&&gestureBase?.kind==='capsule-multi'){
+          const a=pts[0],b=pts[1],dist=Math.hypot(b.x-a.x,b.y-a.y),angle=Math.atan2(b.y-a.y,b.x-a.x);
+          root.scale.setScalar(THREE.MathUtils.clamp(gestureBase.scale*(dist/Math.max(1,gestureBase.distance)),.45,2.8));
+          root.rotation.copy(gestureBase.rotation);root.rotation.z+=angle-gestureBase.angle;
+          return;
+        }
+        if(pts.length===1&&dragging){
+          const dx=e.clientX-lastX,dy=e.clientY-lastY;
+          if(Math.hypot(e.clientX-downX,e.clientY-downY)>7){rotating=true;clearTimeout(pressTimer);}
+          if(rotating){root.rotation.y+=dx*.008;root.rotation.x+=dy*.008;}
+          lastX=e.clientX;lastY=e.clientY;
+        }
+        return;
+      }
+    }
+    function pointerUp(e){
+      if(photoOnly)return;
+      if(activePointers.has(e.pointerId)){
+        if(opened){
+          const shouldShowPhoto=activePointers.size===1&&photoTapCandidate&&photoTapStart&&Math.hypot(e.clientX-photoTapStart.x,e.clientY-photoTapStart.y)<=8;
+          activePointers.delete(e.pointerId);
+          if(activePointers.size===0){
+            if(photoTapStart&&Math.hypot(e.clientX-photoTapStart.x,e.clientY-photoTapStart.y)<=8&&currentPage>=2)handleRecordTap(e);
+            gestureBase=null;photoTapCandidate=false;photoTapStart=null;
+            if(shouldShowPhoto)showPhoto();
+          }else if(activePointers.size===1){
+            const p=[...activePointers.values()][0];
+            gestureBase={kind:'record-move',x:p.x,y:p.y};photoTapCandidate=false;photoTapStart=null;
+          }
+          return;
+        }
+        activePointers.delete(e.pointerId);
+        if(activePointers.size===0){
+          dragging=false;clearTimeout(pressTimer);gestureBase=null;
+        }else if(activePointers.size===1){
+          const p=[...activePointers.values()][0];
+          dragging=true;lastX=downX=p.x;lastY=downY=p.y;
+          gestureBase={kind:'capsule-rotate',x:p.x,y:p.y};
+          clearTimeout(pressTimer);
+        }
+      }else{
+        dragging=false;clearTimeout(pressTimer);
+      }
+    }
+    document.querySelector('#closeEntryMenu').addEventListener('click',()=>{document.querySelector('#entryActionMenu').style.display='none';});
+    document.querySelector('#replyEntryBtn').addEventListener('click',()=>{const e=selectedGuestbookEntry;document.querySelector('#entryActionMenu').style.display='none';if(e)openGuestbook('reply',e);});
+    document.querySelector('#editEntryBtn').addEventListener('click',()=>{const e=selectedGuestbookEntry;document.querySelector('#entryActionMenu').style.display='none';if(!e)return;openGuestbook('edit',e);});
+    document.querySelector('#deleteEntryBtn').addEventListener('click',()=>{const e=selectedGuestbookEntry;document.querySelector('#entryActionMenu').style.display='none';if(!e)return;openGuestbook('delete',e);guestbookName.style.display='none';guestbookMessage.style.display='none';guestbookPassword.focus();});
+    document.querySelector('#cancelGuestbook').addEventListener('click',()=>{guestbookForm.reset();guestbookForm.style.display='none';guestbookPanel.style.display='none';guestbookName.style.display='';guestbookMessage.style.display='';});
+    guestbookForm.addEventListener('submit',e=>{
+     e.preventDefault();const message=guestbookMessage.value.trim();if(!message)return;const password=guestbookPassword.value;if(password&&password.length<4){alert('비밀번호는 4자 이상 입력해 주세요.');return;}
+     const entries=getGuestbookEntries();const date=new Date().toLocaleDateString('ko-KR');
+     if(guestbookMode==='edit'||guestbookMode==='delete'){
+      const target=entries.find(v=>v.id===guestbookTargetId);if(!target)return;
+      if((target.password||'')!==(password||'')){alert('비밀번호가 일치하지 않습니다.');return;}
+      if(guestbookMode==='delete'){
+       if(!saveGuestbookEntries(entries.filter(v=>v.id!==guestbookTargetId)))return;
+       guestbookForm.reset();guestbookForm.style.display='none';guestbookPanel.style.display='none';guestbookName.style.display='';guestbookMessage.style.display='';setPage(currentPage);hint.textContent='기록을 삭제했습니다.';return;
+      }
+     }
+     if(guestbookMode==='edit'){
+      const target=entries.find(v=>v.id===guestbookTargetId);if(!target)return;
+      target.name=guestbookName.value.trim()||'익명의 방문자';target.message=message;
+      if(password)target.password=password;
+      if(!saveGuestbookEntries(entries))return;
+      guestbookForm.reset();guestbookForm.style.display='none';guestbookPanel.style.display='none';guestbookName.style.display='';guestbookMessage.style.display='';setPage(currentPage);hint.textContent='방명록을 수정했습니다.';
+     }else{
+      const entry={id:'gb-'+Date.now()+'-'+Math.random().toString(36).slice(2,8),name:guestbookName.value.trim()||'익명의 방문자',message,password:password||'',date,replyTo:guestbookMode==='reply'?guestbookTargetId:null};
+      entries.push(entry);if(!saveGuestbookEntries(entries))return;
+      guestbookForm.reset();guestbookForm.style.display='none';guestbookPanel.style.display='none';guestbookName.style.display='';guestbookMessage.style.display='';setPage(guestbookMaxPage());hint.textContent=guestbookMode==='reply'?'답글을 기록했습니다.':'방명록이 다음 빈 공간에 기록되었습니다.';
+     }
+    });
+    renderer.domElement.addEventListener('pointerdown',pointerDown);renderer.domElement.addEventListener('pointermove',pointerMove);window.addEventListener('pointerup',pointerUp);window.addEventListener('pointercancel',pointerUp);
+    function updatePageCornerPosition(){
+     if(!opened||photoOnly||!archiveGroup.visible||pageTurning){pageCorner.style.display='none';leftTurn.style.display='none';return;}
+     const w=archiveCard.geometry.parameters.width,h=archiveCard.geometry.parameters.height;
+     const pr=new THREE.Vector3(archiveCard.position.x+w/2-.012,archiveCard.position.y-h/2+.012,archiveCard.position.z+.04);
+     const pl=new THREE.Vector3(archiveCard.position.x-w/2+.012,archiveCard.position.y-h/2+.012,archiveCard.position.z+.04);
+     archiveGroup.localToWorld(pr);archiveGroup.localToWorld(pl);pr.project(camera);pl.project(camera);
+     const xr=(pr.x*.5+.5)*innerWidth,yr=(-pr.y*.5+.5)*innerHeight,xl=(pl.x*.5+.5)*innerWidth,yl=(-pl.y*.5+.5)*innerHeight;
+     // Keep both controls visibly inside the parchment, not outside its projected edge.
+     pageCorner.style.left=`${Math.max(3,Math.min(innerWidth-27,xr-42))}px`;
+     pageCorner.style.top=`${Math.max(3,Math.min(innerHeight-32,yr-43))}px`;
+     pageCorner.style.display=currentPage<guestbookMaxPage()?'flex':'none';leftTurn.style.display=currentPage>0?'flex':'none';leftTurn.style.left=`${Math.max(3,Math.min(innerWidth-27,xl+18))}px`;leftTurn.style.top=`${Math.max(3,Math.min(innerHeight-32,yl-43))}px`;
+    }
+    function animate(){requestAnimationFrame(animate);const t=clock.getElapsedTime();if(!opening&&!opened)root.rotation.y+=.0025;if(opening)updateOpening(t);if(pageTurning)updatePageTurn();updatePageCornerPosition();if(frontAlign){const q=Math.min(1,(performance.now()-frontAlign.start)/frontAlign.duration);const eased=q*q*(3-2*q);archiveGroup.quaternion.copy(frontAlign.from).slerp(frontAlign.to,eased);archiveGroup.position.lerpVectors(frontAlign.fromPos,frontAlign.toPos,eased);archiveGroup.scale.setScalar(THREE.MathUtils.lerp(frontAlign.fromScale,frontAlign.toScale,eased));if(q>=1){archiveGroup.quaternion.copy(frontAlign.to);archiveGroup.position.copy(frontAlign.toPos);archiveGroup.scale.setScalar(frontAlign.toScale);frontAlign=null;hint.textContent='표지로 돌아왔습니다. 기록지를 원하는 위치와 크기로 조정할 수 있습니다.';}}renderer.render(scene,camera)}
+    animate();
+    addEventListener('resize',()=>{camera.aspect=innerWidth/innerHeight;camera.updateProjectionMatrix();renderer.setSize(innerWidth,innerHeight)});
+</script></body></html>
