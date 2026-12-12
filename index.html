@@ -2611,14 +2611,26 @@ window.addEventListener('DOMContentLoaded',()=>{playProjectIntro();});
             return cachedCapsules;
         }
 
+        // 로그인 UID별로 사진첩과 타임캡슐 개봉 기록을 분리합니다.
+        // 비로그인 상태의 임시 기록은 별도 guest 공간에만 저장합니다.
+        function getBrightProgressUid() {
+            return window.brightAuth && window.brightAuth.currentUser
+                ? String(window.brightAuth.currentUser.uid || '') : 'guest';
+        }
+        function getBrightProgressKey(base, uid) {
+            return base + '_' + String(uid || getBrightProgressUid());
+        }
         function getAlbum() {
-            return JSON.parse(localStorage.getItem('gwangmyeong_album') || '[]');
+            try { return JSON.parse(localStorage.getItem(getBrightProgressKey('gwangmyeong_album')) || '[]'); }
+            catch (e) { console.warn('사진첩 기록을 읽지 못했습니다.', e); return []; }
+        }
+        function saveAlbum(album) {
+            localStorage.setItem(getBrightProgressKey('gwangmyeong_album'), JSON.stringify(Array.isArray(album) ? album : []));
         }
 
-        // 개봉 완료 기록은 사진첩 저장 여부와 별도로 보관합니다.
-        // 수집된 타임캡슐은 지도에서 오브제가 사라지고 빛의 흔적만 남습니다.
+        // 개봉 완료 기록도 현재 로그인한 UID의 공간에서만 조회합니다.
         function getCollectedCapsuleRecords() {
-            try { return JSON.parse(localStorage.getItem('gwangmyeong_collected_capsules') || '[]'); }
+            try { return JSON.parse(localStorage.getItem(getBrightProgressKey('gwangmyeong_collected_capsules')) || '[]'); }
             catch (e) { console.warn('수집 타임캡슐 기록을 읽지 못했습니다.', e); return []; }
         }
         function isCapsuleCollected(capsuleId) {
@@ -2637,7 +2649,7 @@ window.addEventListener('DOMContentLoaded',()=>{playProjectIntro();});
                     capsuleLevel: capsule.capsuleLevel === 'lv2' ? 'lv2' : 'lv1',
                     collectedAt: new Date().toISOString()
                 });
-                localStorage.setItem('gwangmyeong_collected_capsules', JSON.stringify(records));
+                localStorage.setItem(getBrightProgressKey('gwangmyeong_collected_capsules'), JSON.stringify(records));
             }
             if (window.brightSyncCapsuleProgress) window.brightSyncCapsuleProgress();
         }
@@ -3914,7 +3926,7 @@ window.addEventListener('DOMContentLoaded',()=>{playProjectIntro();});
             };
             try {
                 album.push(photoData);
-                localStorage.setItem('gwangmyeong_album', JSON.stringify(album));
+                saveAlbum(album);
                 renderAllMarkers();
                 const button = document.getElementById('detail-save-album-btn');
                 if (button) {
@@ -4776,7 +4788,7 @@ async function openCapsuleAR(){
         url:photoUrl,
         desc:activeCapsule.desc||''
       });
-      localStorage.setItem('gwangmyeong_album',JSON.stringify(album));
+      saveAlbum(album);
     }
     renderAllMarkers();
     updateProjectProgressUI();
@@ -4834,7 +4846,7 @@ async function startMission(){
   const album=getAlbum();
   if(!album.some(x=>x.id===currentMissionCapsule.id)){
     album.push({id:currentMissionCapsule.id,title:currentMissionCapsule.title||'광명의 기억',region:currentMissionCapsule.region||'',photoYear:currentMissionCapsule.photoYear||'',date:new Date().toLocaleDateString(),url:photoUrl,desc:currentMissionCapsule.desc||''});
-    localStorage.setItem('gwangmyeong_album',JSON.stringify(album));
+    saveAlbum(album);
   }
   renderAllMarkers();updateProjectProgressUI();openCapsulePhotoDetail();
 }
@@ -5099,18 +5111,25 @@ window.addEventListener('DOMContentLoaded',()=>{
  async function loadCapsuleProgressForUser(user){
   const ref=store.collection('users').doc(user.uid).collection('progress').doc('capsules');
   const owner=localStorage.getItem(capsuleOwnerKey);
+  const accountAlbumKey=getBrightProgressKey('gwangmyeong_album',user.uid);
+  if(!localStorage.getItem(accountAlbumKey) && owner===user.uid){
+   try{
+    const legacyAlbum=JSON.parse(localStorage.getItem('gwangmyeong_album')||'[]');
+    if(Array.isArray(legacyAlbum)&&legacyAlbum.length) localStorage.setItem(accountAlbumKey,JSON.stringify(legacyAlbum));
+   }catch(e){console.warn('[Bright Progress] 기존 사진첩 이전을 건너뜁니다.',e);}
+  }
   const snap=await ref.get();
   if(snap.exists){
    const data=snap.data()||{};
    const records=Array.isArray(data.records)?data.records:[];
-   localStorage.setItem('gwangmyeong_collected_capsules',JSON.stringify(records));
+   localStorage.setItem(getBrightProgressKey('gwangmyeong_collected_capsules',user.uid),JSON.stringify(records));
   }else{
    let records=[];
    if(!owner||owner===user.uid){
-    try{records=JSON.parse(localStorage.getItem('gwangmyeong_collected_capsules')||'[]');}catch(e){}
+    try{records=JSON.parse(localStorage.getItem(getBrightProgressKey('gwangmyeong_collected_capsules',user.uid))||'[]');}catch(e){}
    }
    await ref.set({uid:user.uid,records,schemaVersion:1,createdAt:firebase.firestore.FieldValue.serverTimestamp(),updatedAt:firebase.firestore.FieldValue.serverTimestamp()},{merge:true});
-   localStorage.setItem('gwangmyeong_collected_capsules',JSON.stringify(records));
+   localStorage.setItem(getBrightProgressKey('gwangmyeong_collected_capsules',user.uid),JSON.stringify(records));
   }
   localStorage.setItem(capsuleOwnerKey,user.uid);
  }
@@ -5119,7 +5138,7 @@ window.addEventListener('DOMContentLoaded',()=>{
   if(!user||localStorage.getItem(capsuleOwnerKey)!==user.uid)return;
   try{
    let records=[];
-   try{records=JSON.parse(localStorage.getItem('gwangmyeong_collected_capsules')||'[]');}catch(e){}
+   try{records=JSON.parse(localStorage.getItem(getBrightProgressKey('gwangmyeong_collected_capsules',user.uid))||'[]');}catch(e){}
    await store.collection('users').doc(user.uid).collection('progress').doc('capsules').set({
     uid:user.uid,records,schemaVersion:1,updatedAt:firebase.firestore.FieldValue.serverTimestamp()
    },{merge:true});
@@ -5134,7 +5153,7 @@ window.addEventListener('DOMContentLoaded',()=>{
    if(typeof window.setBrightAdminMode==='function')window.setBrightAdminMode(admin);
    account.classList.add('is-signed-in');label.textContent=user.displayName||user.email||'로그인됨';$('bright-auth-form').style.display='none';$('bright-auth-user').style.display='block';$('bright-auth-user-name').textContent=user.displayName||'참여자';$('bright-auth-user-email').textContent=user.email||'';
    await finishSignIn(user);
-   try{await loadFilmProgressForUser(user);await loadCapsuleProgressForUser(user);status('로그인 및 필름·타임캡슐 기록을 불러왔습니다.');}
+   try{await loadFilmProgressForUser(user);await loadCapsuleProgressForUser(user);if(typeof renderAllMarkers==='function')renderAllMarkers();if(typeof updateProjectProgressUI==='function')updateProjectProgressUI();status('로그인 및 필름·타임캡슐 기록을 불러왔습니다.');}
    catch(e){console.error('[Bright Progress] 계정 기록 불러오기 실패:',e);status('로그인은 되었지만 필름 기록을 불러오지 못했습니다. Firestore 규칙을 확인해 주세요.');}
   }
   else{window.brightMonumentTestAccess=false;if(typeof window.setBrightAdminMode==='function')window.setBrightAdminMode(false);account.classList.remove('is-signed-in');label.textContent='로그인';$('bright-auth-form').style.display='block';$('bright-auth-user').style.display='none';}
