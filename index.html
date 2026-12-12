@@ -4856,4 +4856,89 @@ window.addEventListener('DOMContentLoaded',()=>{
  $('bright-auth-logout').addEventListener('click',async()=>{try{await auth.signOut();status('로그아웃되었습니다.');}catch(e){status(friendlyError(e));}});
  account.addEventListener('click',open);$('bright-auth-close').addEventListener('click',close);overlay.addEventListener('click',e=>{if(e.target===overlay)close();});
  let filmProgressSaveTimer=null;
- function localFilmCount(){return Math.max(0,parseInt(localStorage.getItem('gwangmyeong_fragments')||String(window.userFragments||0),10)||
+ function localFilmCount(){return Math.max(0,parseInt(localStorage.getItem('gwangmyeong_fragments')||String(window.userFragments||0),10)||0);}
+ function applyFilmCount(value){
+  const count=Math.max(0,parseInt(value,10)||0);
+  // 기존 게임 화면과 저장 키를 그대로 사용합니다.
+  try{userFragments=count;}catch(e){}
+  localStorage.setItem('gwangmyeong_fragments',String(count));
+  localStorage.setItem('bright_film_progress_owner_uid',auth.currentUser.uid);
+  if(typeof updateResourceDisplay==='function')updateResourceDisplay();
+ }
+ async function loadFilmProgressForUser(user){
+  const ref=store.collection('users').doc(user.uid).collection('progress').doc('film');
+  const owner=localStorage.getItem('bright_film_progress_owner_uid');
+  const snap=await ref.get();
+  if(snap.exists){
+   const data=snap.data()||{};applyFilmCount(data.fragments||0);
+   console.info('[Bright Progress] 계정 필름 수량을 불러왔습니다.');
+  }else{
+   // 최초 로그인인 경우에만 기존 기기 기록을 한 번 계정으로 이전합니다.
+   const initialCount=(!owner||owner===user.uid)?localFilmCount():0;
+   applyFilmCount(initialCount);
+   await ref.set({uid:user.uid,fragments:initialCount,schemaVersion:1,createdAt:firebase.firestore.FieldValue.serverTimestamp(),updatedAt:firebase.firestore.FieldValue.serverTimestamp()},{merge:true});
+   console.info('[Bright Progress] 기존 기기 기록을 계정에 연결했습니다.');
+  }
+ }
+ window.brightSyncFilmProgress=function(){
+  const user=auth.currentUser;
+  if(!user||localStorage.getItem('bright_film_progress_owner_uid')!==user.uid)return;
+  if(filmProgressSaveTimer)clearTimeout(filmProgressSaveTimer);
+  filmProgressSaveTimer=setTimeout(async()=>{
+   try{
+    const count=localFilmCount();
+    await store.collection('users').doc(user.uid).collection('progress').doc('film').set({uid:user.uid,fragments:count,schemaVersion:1,updatedAt:firebase.firestore.FieldValue.serverTimestamp()},{merge:true});
+   }catch(e){console.error('[Bright Progress] 필름 수량 서버 저장 실패:',e);}
+  },500);
+ };
+
+ const capsuleOwnerKey='bright_capsule_progress_owner_uid';
+ async function loadCapsuleProgressForUser(user){
+  const ref=store.collection('users').doc(user.uid).collection('progress').doc('capsules');
+  const owner=localStorage.getItem(capsuleOwnerKey);
+  const snap=await ref.get();
+  if(snap.exists){
+   const data=snap.data()||{};
+   const records=Array.isArray(data.records)?data.records:[];
+   localStorage.setItem('gwangmyeong_collected_capsules',JSON.stringify(records));
+  }else{
+   let records=[];
+   if(!owner||owner===user.uid){
+    try{records=JSON.parse(localStorage.getItem('gwangmyeong_collected_capsules')||'[]');}catch(e){}
+   }
+   await ref.set({uid:user.uid,records,schemaVersion:1,createdAt:firebase.firestore.FieldValue.serverTimestamp(),updatedAt:firebase.firestore.FieldValue.serverTimestamp()},{merge:true});
+   localStorage.setItem('gwangmyeong_collected_capsules',JSON.stringify(records));
+  }
+  localStorage.setItem(capsuleOwnerKey,user.uid);
+ }
+ window.brightSyncCapsuleProgress=async function(){
+  const user=auth.currentUser;
+  if(!user||localStorage.getItem(capsuleOwnerKey)!==user.uid)return;
+  try{
+   let records=[];
+   try{records=JSON.parse(localStorage.getItem('gwangmyeong_collected_capsules')||'[]');}catch(e){}
+   await store.collection('users').doc(user.uid).collection('progress').doc('capsules').set({
+    uid:user.uid,records,schemaVersion:1,updatedAt:firebase.firestore.FieldValue.serverTimestamp()
+   },{merge:true});
+  }catch(e){console.error('[Bright Progress] 타임캡슐 기록 서버 저장 실패:',e);}
+ };
+ auth.onAuthStateChanged(async user=>{
+  if(user){
+   let claims={};
+   try{const token=await user.getIdTokenResult(true);claims=token.claims||{};}catch(e){console.warn('[Bright Admin] 관리자 권한 확인 실패:',e);}
+   const admin=claims.admin===true;
+   window.brightMonumentTestAccess = claims.monumentTest===true;
+   if(typeof window.setBrightAdminMode==='function')window.setBrightAdminMode(admin);
+   account.classList.add('is-signed-in');label.textContent=user.displayName||user.email||'로그인됨';$('bright-auth-form').style.display='none';$('bright-auth-user').style.display='block';$('bright-auth-user-name').textContent=user.displayName||'참여자';$('bright-auth-user-email').textContent=user.email||'';
+   await finishSignIn(user);
+   try{await loadFilmProgressForUser(user);await loadCapsuleProgressForUser(user);status('로그인 및 필름·타임캡슐 기록을 불러왔습니다.');}
+   catch(e){console.error('[Bright Progress] 계정 기록 불러오기 실패:',e);status('로그인은 되었지만 필름 기록을 불러오지 못했습니다. Firestore 규칙을 확인해 주세요.');}
+  }
+  else{window.brightMonumentTestAccess=false;if(typeof window.setBrightAdminMode==='function')window.setBrightAdminMode(false);account.classList.remove('is-signed-in');label.textContent='로그인';$('bright-auth-form').style.display='block';$('bright-auth-user').style.display='none';}
+ });
+ window.brightAuth={get currentUser(){return auth.currentUser;},open,signOut:()=>auth.signOut()};
+})();
+</script>
+
+</body>
+</html>
