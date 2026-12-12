@@ -8,7 +8,7 @@
         #stage{position:absolute;inset:0}canvas{display:block}
         #top{position:absolute;top:16px;left:16px;right:16px;display:flex;justify-content:space-between;align-items:center;pointer-events:none}
         #title{font-size:14px;letter-spacing:.08em;color:#cfe8ff;text-shadow:0 0 12px #299dff}
-        #hint{position:absolute;bottom:24px;left:16px;right:16px;text-align:center;font-size:14px;color:#d8e8ff;text-shadow:0 1px 8px #000;pointer-events:none}
+        #hint{position:absolute;bottom:24px;left:12px;right:12px;text-align:center;font-size:clamp(10px,3.1vw,14px);line-height:1.25;white-space:nowrap;color:#d8e8ff;text-shadow:0 1px 8px #000;pointer-events:none}
         #progress{position:absolute;bottom:66px;left:15%;width:70%;height:3px;background:#20304c;border-radius:5px;overflow:hidden}
         #bar{height:100%;width:0;background:linear-gradient(90deg,#38d9ff,#8c6bff,#f3aaff);box-shadow:0 0 12px #62caff}
         #restart{display:none;position:absolute;bottom:105px;left:50%;transform:translateX(-50%);border:1px solid #83dfff;background:#102544cc;color:#eafaff;border-radius:24px;padding:10px 20px}
@@ -21,7 +21,7 @@
         #pageLabel{align-self:center;color:#fff;background:#071326cc;padding:8px 12px;border-radius:18px;font-size:12px}
         #photoModal{display:none;position:absolute;inset:0;z-index:20;background:rgba(2,4,11,.12);align-items:center;justify-content:center;flex-direction:column;padding:12px;gap:10px;touch-action:none}
         #photoModal img{display:block;width:min(88vw,1100px);max-height:68vh;height:auto;aspect-ratio:auto;object-fit:contain;object-position:center;border:1px solid rgba(255,239,208,.8);box-shadow:0 8px 40px #0008;background:transparent;opacity:1;transform:scale(1);transform-origin:center center;touch-action:none;user-select:none;-webkit-user-drag:none}
-        #pageCorner,#leftTurn{display:none;position:fixed;z-index:30000;width:22px;height:22px;padding:0;border:0;border-radius:0;background:transparent;color:#4a2b17;font-family:Georgia,serif;font-size:18px;line-height:22px;font-weight:500;box-shadow:none;touch-action:manipulation;cursor:pointer;text-align:center;text-shadow:0 1px 1px rgba(255,245,220,.85);pointer-events:auto}
+        #pageCorner,#leftTurn{display:none;position:absolute;z-index:30;width:14px;height:18px;padding:0;border:0;border-radius:0;background:transparent;color:#4a2b17;font-family:Georgia,serif;font-size:19px;line-height:18px;font-weight:500;box-shadow:none;touch-action:manipulation;cursor:pointer;text-align:center;text-shadow:0 1px 1px rgba(255,245,220,.75);pointer-events:auto}
         #pageCorner:active,#leftTurn:active{transform:scale(.9);background:transparent;color:#3f2b19}
         #photoModal .actions{display:flex;gap:10px;flex-wrap:wrap;justify-content:center}
         #photoModal .note{font-size:12px;color:#fff;text-align:center;text-shadow:0 1px 5px #000;background:rgba(0,0,0,.34);padding:4px 9px;border-radius:12px}\n        #photoModal .gestureHelp{font-size:12px;color:#fff;text-align:center;text-shadow:0 1px 5px #000;background:rgba(0,0,0,.34);padding:5px 10px;border-radius:12px}\n        #photoModal .actions{gap:8px}\n        #photoModal .actions button{font-size:12px;padding:9px 12px}
@@ -360,7 +360,7 @@ function getGuestbookEntries(){try{return JSON.parse(localStorage.getItem('brigh
      return true;
     }
     function renderGuestbookEntries(){ /* 기록은 종이 위에 직접 표시합니다. */ }
-    function setPage(n){currentPage=Math.max(0,Math.min(guestbookMaxPage(),n));if(currentPage===0)archiveMat.map=archiveTexture;else archiveMat.map=makePageTexture(currentPage);archiveMat.needsUpdate=true;pageLabel.textContent='';guestbookPanel.style.display='none';guestbookForm.style.display='none';hint.textContent='';}
+    function setPage(n){currentPage=Math.max(0,Math.min(guestbookMaxPage(),n));if(currentPage===0)archiveMat.map=archiveTexture;else archiveMat.map=makePageTexture(currentPage);archiveMat.needsUpdate=true;pageLabel.textContent='';guestbookPanel.style.display='none';guestbookForm.style.display='none';hint.textContent=currentPage>=2?'빈 곳을 눌러 기억을 남기고, 글을 눌러 답글을 달아보세요.':'';}
     function showPhoto(){
      if(!capsulePhotoUrl){hint.textContent='이 기록지에는 사진 URL이 등록되어 있지 않습니다.';return;}
      largePhoto.onerror=()=>{hint.textContent='원본 사진을 열지 못했습니다. 사진 URL의 공개 접근 권한을 확인해 주세요.';};
@@ -586,7 +586,7 @@ function getGuestbookEntries(){try{return JSON.parse(localStorage.getItem('brigh
      if(elapsed<1.2)hint.textContent='';
      else if(elapsed<2.25)hint.textContent='';
      else if(elapsed<3.6)hint.textContent='';
-     if(elapsed>=3.75){if(!window.__brightArchiveReady){hint.textContent='';return;}const pose=getFrontRecordPose();archiveGroup.position.copy(pose.position);archiveGroup.quaternion.copy(pose.quaternion);archiveGroup.scale.setScalar(pose.scale);homePose={position:pose.position.clone(),quaternion:pose.quaternion.clone(),scale:pose.scale};opened=true;opening=false;restart.style.display='none';frontView.style.display='flex';recordControls.style.display='none';pageCorner.style.display='block';leftTurn.style.display='none';setPage(0);updatePageCornerPosition();hint.textContent='';bar.style.width='100%';}
+     if(elapsed>=3.75){if(!window.__brightArchiveReady){hint.textContent='';return;}const pose=getFrontRecordPose();archiveGroup.position.copy(pose.position);archiveGroup.quaternion.copy(pose.quaternion);archiveGroup.scale.setScalar(pose.scale);homePose={position:pose.position.clone(),quaternion:pose.quaternion.clone(),scale:pose.scale};opened=true;opening=false;restart.style.display='none';frontView.style.display='flex';recordControls.style.display='none';pageCorner.style.display='block';leftTurn.style.display='block';setPage(0);hint.textContent='사진은 눌러서 원본을, 화살표로 다음 기록을 확인하세요.';bar.style.width='100%';}
     }
     function reset(){
      root.rotation.set(0,0,0);root.scale.setScalar(1);
@@ -764,14 +764,9 @@ function getGuestbookEntries(){try{return JSON.parse(localStorage.getItem('brigh
      archiveGroup.localToWorld(pr);archiveGroup.localToWorld(pl);pr.project(camera);pl.project(camera);
      const xr=(pr.x*.5+.5)*innerWidth,yr=(-pr.y*.5+.5)*innerHeight,xl=(pl.x*.5+.5)*innerWidth,yl=(-pl.y*.5+.5)*innerHeight;
      // Keep both controls visibly inside the parchment, not outside its projected edge.
-     pageCorner.style.left=`${Math.max(3,Math.min(innerWidth-25,xr-17))}px`;
-     pageCorner.style.top=`${Math.max(3,Math.min(innerHeight-25,yr-17))}px`;
-     leftTurn.style.left=`${Math.max(3,Math.min(innerWidth-25,xl+4))}px`;
-     leftTurn.style.top=`${Math.max(3,Math.min(innerHeight-25,yl-17))}px`;
-     // 표지에는 다음 화살표, 다음 기록 페이지에는 이전/다음 화살표를 종이 하단 모서리에 표시합니다.
-     pageCorner.style.display=currentPage<guestbookMaxPage()?'block':'none';
-     leftTurn.style.display=currentPage>0?'block':'none';
-     pageCorner.style.pointerEvents='auto';leftTurn.style.pointerEvents='auto';
+     pageCorner.style.left=`${Math.max(3,Math.min(innerWidth-27,xr-18))}px`;
+     pageCorner.style.top=`${Math.max(3,Math.min(innerHeight-32,yr-18))}px`;
+     pageCorner.style.display=currentPage<guestbookMaxPage()?'flex':'none';leftTurn.style.display=currentPage>0?'flex':'none';pageCorner.style.pointerEvents='auto';leftTurn.style.pointerEvents='auto';leftTurn.style.left=`${Math.max(3,Math.min(innerWidth-27,xl+5))}px`;leftTurn.style.top=`${Math.max(3,Math.min(innerHeight-32,yl-18))}px`;
     }
     function animate(){requestAnimationFrame(animate);const t=clock.getElapsedTime();if(!opening&&!opened)root.rotation.y+=.0025;if(opening)updateOpening(t);if(pageTurning)updatePageTurn();updatePageCornerPosition();if(frontAlign){const q=Math.min(1,(performance.now()-frontAlign.start)/frontAlign.duration);const eased=q*q*(3-2*q);archiveGroup.quaternion.copy(frontAlign.from).slerp(frontAlign.to,eased);archiveGroup.position.lerpVectors(frontAlign.fromPos,frontAlign.toPos,eased);archiveGroup.scale.setScalar(THREE.MathUtils.lerp(frontAlign.fromScale,frontAlign.toScale,eased));if(q>=1){archiveGroup.quaternion.copy(frontAlign.to);archiveGroup.position.copy(frontAlign.toPos);archiveGroup.scale.setScalar(frontAlign.toScale);frontAlign=null;hint.textContent='';}}renderer.render(scene,camera)}
     animate();
