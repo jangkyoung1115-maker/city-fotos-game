@@ -21,7 +21,7 @@
         #pageLabel{align-self:center;color:#fff;background:#071326cc;padding:8px 12px;border-radius:18px;font-size:12px}
         #photoModal{display:none;position:absolute;inset:0;z-index:20;background:#02040bf2;align-items:center;justify-content:center;flex-direction:column;padding:18px;gap:14px}
         #photoModal img{width:min(92vw,1100px);max-height:78vh;height:auto;aspect-ratio:auto;object-fit:contain;object-position:center;border:1px solid #b9a17b;box-shadow:0 8px 40px #000;background:#080808}
-        #pageCorner,#leftTurn{display:none;position:absolute;z-index:7;width:24px;height:30px;padding:0;border:0;background:transparent;color:#4a2b17;font-family:Georgia,serif;font-size:29px;line-height:28px;font-weight:400;border-radius:0;box-shadow:none;touch-action:manipulation;cursor:pointer;text-align:center;text-shadow:0 1px 1px rgba(255,245,220,.55)}
+        #pageCorner,#leftTurn{display:none;position:absolute;z-index:30;width:48px;height:52px;padding:0;border:1px solid rgba(91,55,27,.55);border-radius:50%;background:rgba(247,231,199,.9);color:#321b0c;font-family:Georgia,serif;font-size:48px;line-height:44px;font-weight:700;box-shadow:0 2px 8px rgba(35,18,5,.28);touch-action:manipulation;cursor:pointer;text-align:center;text-shadow:0 1px 1px rgba(255,245,220,.7);pointer-events:auto}
         #pageCorner:active,#leftTurn:active{transform:scale(.9);background:transparent;color:#3f2b19}
         #photoModal .actions{display:flex;gap:10px;flex-wrap:wrap;justify-content:center}
         #photoModal .note{font-size:12px;color:#c5d3e5;text-align:center}
@@ -263,7 +263,7 @@ function getGuestbookEntries(){try{return JSON.parse(localStorage.getItem('brigh
       x.fillStyle='#100700';x.font='bold 58px Georgia, "Noto Serif KR", serif';
       x.fillText('기록의 뒷이야기',210,260);
       x.strokeStyle='#78301b';x.lineWidth=3;x.beginPath();x.moveTo(205,300);x.lineTo(900,286);x.stroke();
-      x.fillStyle='#140900';x.font='bold 37px Georgia, "Noto Serif KR", serif';
+      x.fillStyle='#140900';x.font='bold 44px Georgia, "Noto Serif KR", serif';
       const lines=['이 사진에 담긴 장소와 모습, 그리고 사람들의 이야기를 기록합니다.','촬영 시기와 장소, 사진에 얽혀있는 당시의 일상과 변화를','함께 정리하여 기억을 이어갑니다. 지금은 어떤 모습으로','변해 있는지, 그 변화를 통해 이곳의 시간을 다시 돌아봅니다.'];
       lines.forEach((t,i)=>x.fillText(t,210,390+i*76));
       x.fillStyle='#1b0b03';x.font='bold italic 29px Georgia,serif';x.fillText('ARCHIVE NOTE',210,940);
@@ -275,24 +275,24 @@ function getGuestbookEntries(){try{return JSON.parse(localStorage.getItem('brigh
        x.fillStyle='#241006';x.font='bold 48px Georgia, "Noto Serif KR", serif';
        x.fillText('이 장소를 기억하는 사람들',210,205);
        x.strokeStyle='#78301b';x.lineWidth=2.5;x.beginPath();x.moveTo(205,230);x.lineTo(1125,230);x.stroke();
-       x.fillStyle='#4b3523';x.font='30px Georgia, "Noto Serif KR", serif';
+       x.fillStyle='#382416';x.font='bold 36px Georgia, "Noto Serif KR", serif';
        x.fillText('서로 다른 사람들의 기억을 모아 이 장소의 새로운 역사가 됩니다.',210,300);
        x.fillText('추억을 나눠주세요.',210,365);
-       x.font='25px Georgia, "Noto Serif KR", serif';
+       x.font='bold 31px Georgia, "Noto Serif KR", serif';
        x.fillText('빈 곳을 누르면 기억을 남길 수 있고, 작성된 글을 누르면 답글을 남길 수 있습니다.',210,415);
        x.strokeStyle='#8b6241';x.lineWidth=2;x.beginPath();x.moveTo(205,450);x.lineTo(1240,450);x.stroke();
       }
       pageItems.forEach(({entry,lines,replies})=>{
-       x.fillStyle='#241006';x.font='bold 28px Georgia, "Noto Serif KR", serif';
+       x.fillStyle='#1b0c04';x.font='bold 34px Georgia, "Noto Serif KR", serif';
        x.fillText(`${entry.name||'익명의 방문자'} · ${entry.date||''}`,210,y);
-       y+=38;
-       x.fillStyle='#160900';x.font='bold 30px Georgia, "Noto Serif KR", serif';
-       lines.forEach(line=>{x.fillText(line,210,y);y+=40;});
+       y+=44;
+       x.fillStyle='#100700';x.font='bold 37px Georgia, "Noto Serif KR", serif';
+       lines.forEach(line=>{x.fillText(line,210,y);y+=48;});
        replies.forEach(reply=>{
-        y+=8;x.fillStyle='#241006';x.font='bold 24px Georgia, "Noto Serif KR", serif';
-        x.fillText(`↳ ${reply.entry.name||'익명의 방문자'} · ${reply.entry.date||''}`,245,y);y+=31;
-        x.fillStyle='#160900';x.font='bold 26px Georgia, "Noto Serif KR", serif';
-        reply.lines.forEach(line=>{x.fillText(line,270,y);y+=34;});
+        y+=8;x.fillStyle='#1b0c04';x.font='bold 29px Georgia, "Noto Serif KR", serif';
+        x.fillText(`↳ ${reply.entry.name||'익명의 방문자'} · ${reply.entry.date||''}`,245,y);y+=37;
+        x.fillStyle='#100700';x.font='bold 33px Georgia, "Noto Serif KR", serif';
+        reply.lines.forEach(line=>{x.fillText(line,270,y);y+=42;});
        });
        y+=24;
       });
@@ -648,9 +648,9 @@ function getGuestbookEntries(){try{return JSON.parse(localStorage.getItem('brigh
      archiveGroup.localToWorld(pr);archiveGroup.localToWorld(pl);pr.project(camera);pl.project(camera);
      const xr=(pr.x*.5+.5)*innerWidth,yr=(-pr.y*.5+.5)*innerHeight,xl=(pl.x*.5+.5)*innerWidth,yl=(-pl.y*.5+.5)*innerHeight;
      // Keep both controls visibly inside the parchment, not outside its projected edge.
-     pageCorner.style.left=`${Math.max(3,Math.min(innerWidth-27,xr-42))}px`;
-     pageCorner.style.top=`${Math.max(3,Math.min(innerHeight-32,yr-43))}px`;
-     pageCorner.style.display=currentPage<guestbookMaxPage()?'flex':'none';leftTurn.style.display=currentPage>0?'flex':'none';leftTurn.style.left=`${Math.max(3,Math.min(innerWidth-27,xl+18))}px`;leftTurn.style.top=`${Math.max(3,Math.min(innerHeight-32,yl-43))}px`;
+     pageCorner.style.left=`${Math.max(3,Math.min(innerWidth-27,xr-68))}px`;
+     pageCorner.style.top=`${Math.max(3,Math.min(innerHeight-32,yr-70))}px`;
+     pageCorner.style.display=currentPage<guestbookMaxPage()?'flex':'none';leftTurn.style.display=currentPage>0?'flex':'none';pageCorner.style.pointerEvents='auto';leftTurn.style.pointerEvents='auto';leftTurn.style.left=`${Math.max(3,Math.min(innerWidth-27,xl+20))}px`;leftTurn.style.top=`${Math.max(3,Math.min(innerHeight-32,yl-70))}px`;
     }
     function animate(){requestAnimationFrame(animate);const t=clock.getElapsedTime();if(!opening&&!opened)root.rotation.y+=.0025;if(opening)updateOpening(t);if(pageTurning)updatePageTurn();updatePageCornerPosition();if(frontAlign){const q=Math.min(1,(performance.now()-frontAlign.start)/frontAlign.duration);const eased=q*q*(3-2*q);archiveGroup.quaternion.copy(frontAlign.from).slerp(frontAlign.to,eased);archiveGroup.position.lerpVectors(frontAlign.fromPos,frontAlign.toPos,eased);archiveGroup.scale.setScalar(THREE.MathUtils.lerp(frontAlign.fromScale,frontAlign.toScale,eased));if(q>=1){archiveGroup.quaternion.copy(frontAlign.to);archiveGroup.position.copy(frontAlign.toPos);archiveGroup.scale.setScalar(frontAlign.toScale);frontAlign=null;hint.textContent='표지로 돌아왔습니다. 기록지를 원하는 위치와 크기로 조정할 수 있습니다.';}}renderer.render(scene,camera)}
     animate();
