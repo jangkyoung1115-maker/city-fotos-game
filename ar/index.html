@@ -122,7 +122,7 @@
 
 <button id="leftTurn" title="이전 페이지" aria-label="이전 페이지">‹</button><button id="pageCorner" title="다음 페이지" aria-label="다음 페이지">›</button>
 <div id="recordControls"><button id="prevPage">이전 페이지</button><span id="pageLabel">표지 · 1 / 3</span><button id="nextPage">다음 페이지</button><button id="viewPhoto">사진 크게 보기</button></div>
-<div id="photoModal"><img id="largePhoto" src="" alt="기록지 사진 원본"><div class="gestureHelp">아래로 쓸어내려 투명도 조절 · 두 손가락 확대·축소</div><div class="actions"><button id="captureBlend">현재 풍경 캡처</button><a id="downloadPhoto" href="#" download="gwangmyeong_archive_photo.jpg"><button>원본 저장</button></a><button id="closePhoto">기록지로 돌아가기</button></div></div>
+<div id="photoModal"><img id="largePhoto" src="" alt="기록지 사진 원본"><div class="gestureHelp">아래로 쓸어내려 투명도 조절 · 두 손가락 확대·축소</div><div class="actions"><button id="captureBlend">현재 풍경 캡처</button><button id="downloadPhoto" type="button">원본 저장</button><button id="closePhoto">기록지로 돌아가기</button></div></div>
 <div id="entryActionMenu" style="display:none;position:fixed;z-index:40;left:50%;top:50%;transform:translate(-50%,-50%);width:min(84vw,340px);padding:18px;border:1px solid #b9a17b;border-radius:16px;background:rgba(12,27,43,.98);box-shadow:0 14px 44px #000b;color:#f5e7cc;text-align:center">
     <div id="entryActionTitle" style="font-size:15px;line-height:1.5;margin-bottom:14px"></div>
     <div style="display:grid;grid-template-columns:1fr 1fr;gap:9px">
@@ -366,7 +366,7 @@ function getGuestbookEntries(){try{return JSON.parse(localStorage.getItem('brigh
      largePhoto.onerror=()=>{hint.textContent='원본 사진을 열지 못했습니다. 사진 URL의 공개 접근 권한을 확인해 주세요.';};
      largePhoto.onload=()=>{hint.textContent='등록된 원본 사진입니다.';};
      largePhoto.crossOrigin='anonymous';largePhoto.removeAttribute('src');largePhoto.src=capsulePhotoUrl;
-     const dl=document.querySelector('#downloadPhoto');dl.href=capsulePhotoUrl;dl.download=(selectedCapsuleTitle||'gwangmyeong_archive_photo')+'.jpg';
+     
      resetPhotoOverlay();photoOnly=true;archiveGroup.visible=false;pageCorner.style.display='none';leftTurn.style.display='none';recordControls.style.display='none';frontView.style.display='none';guestbookPanel.style.display='none';photoModal.style.display='flex';
     }
     function closePhoto(){photoOnly=false;photoModal.style.display='none';archiveGroup.visible=true;recordControls.style.display='none';frontView.style.display='flex';guestbookPanel.style.display='none';updatePageCornerPosition();}
@@ -413,6 +413,30 @@ function getGuestbookEntries(){try{return JSON.parse(localStorage.getItem('brigh
     }
     largePhoto.addEventListener('pointerup',endPhotoPointer);
     largePhoto.addEventListener('pointercancel',endPhotoPointer);
+    
+    document.querySelector('#downloadPhoto').addEventListener('click',async()=>{
+      const btn=document.querySelector('#downloadPhoto');
+      if(!capsulePhotoUrl){hint.textContent='저장할 사진 URL이 없습니다.';return;}
+      const original=btn.textContent;btn.disabled=true;btn.textContent='저장 중…';
+      try{
+        const response=await fetch(capsulePhotoUrl,{mode:'cors',credentials:'omit',cache:'no-store'});
+        if(!response.ok)throw new Error('HTTP '+response.status);
+        const blob=await response.blob();
+        if(!blob.type.startsWith('image/'))throw new Error('not-image');
+        const objectUrl=URL.createObjectURL(blob);
+        const a=document.createElement('a');
+        const ext=(blob.type.split('/')[1]||'jpg').replace('jpeg','jpg');
+        a.href=objectUrl;
+        a.download=(selectedCapsuleTitle||'gwangmyeong_archive_photo')+'.'+ext;
+        document.body.appendChild(a);a.click();a.remove();
+        setTimeout(()=>URL.revokeObjectURL(objectUrl),30000);
+        hint.textContent='사진 저장을 요청했습니다. 휴대전화 다운로드 폴더를 확인해 주세요.';
+      }catch(err){
+        console.warn('원본 사진 저장 실패',err);
+        hint.textContent='이미지 서버가 직접 다운로드를 허용하지 않습니다. 사진 URL 서버의 CORS/다운로드 정책을 확인해야 합니다.';
+      }finally{btn.disabled=false;btn.textContent=original;}
+    });
+
     document.querySelector('#captureBlend').addEventListener('click',()=>{
       if(!cameraFeed.videoWidth||!cameraFeed.videoHeight||!largePhoto.naturalWidth){
         hint.textContent='카메라 또는 사진이 준비되지 않아 캡처할 수 없습니다.';return;
