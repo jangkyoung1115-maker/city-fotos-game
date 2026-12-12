@@ -797,6 +797,44 @@
 .archive-record-actions button{border:1px solid #98764c;border-radius:20px;background:rgba(255,248,230,.78);color:#4b351e;padding:9px 13px;font-size:12px;font-weight:600}
 .archive-record-hint{text-align:center;font-size:10px;color:#846c4a;margin-top:8px}
 @media(max-height:700px){.archive-record-paper{max-height:84vh;padding-top:18px}.archive-record-photo-frame{height:28vh}.archive-record-page{min-height:300px}}
+
+        /* 타임캡슐 선택창: 제목과 설명 없이 두 가지 행동만 간결하게 표시 */
+        #discovery-modal.capsule-choice-modal {
+            width:min(86vw,390px);
+            padding:22px;
+            border-radius:22px;
+            background:rgba(12,25,48,.88);
+            border:1px solid rgba(150,205,239,.28);
+            box-shadow:0 14px 38px rgba(0,0,0,.28);
+            backdrop-filter:blur(16px);
+            -webkit-backdrop-filter:blur(16px);
+        }
+        #discovery-modal.capsule-choice-modal button {
+            display:block;
+            width:100%;
+            min-height:54px;
+            margin:8px 0 0;
+            padding:13px 16px;
+            border-radius:14px;
+            font-size:15px;
+            font-weight:600;
+            letter-spacing:.01em;
+            cursor:pointer;
+            box-sizing:border-box;
+            transition:background .15s ease,border-color .15s ease;
+        }
+        #discovery-modal .capsule-choice-primary {
+            color:#f4f8ff;
+            background:rgba(53,104,151,.42);
+            border:1px solid rgba(151,211,248,.48);
+        }
+        #discovery-modal .capsule-choice-secondary {
+            color:rgba(235,242,250,.82);
+            background:rgba(255,255,255,.055);
+            border:1px solid rgba(210,225,240,.16);
+        }
+        #discovery-modal button:active { filter:brightness(1.14); }
+
 </style>
 
 </style>
@@ -1499,13 +1537,9 @@ html body #project-intro .mobile-title-copy p{
     </button>
 
     <!-- 1. 타임캡슐 발견 팝업 -->
-    <div id="discovery-modal" class="modal">
-        <h3 id="discovery-title">⏳ 타임캡슐 발견!</h3>
-        <p id="discovery-desc">추억의 옛 풍경이 담긴 타임캡슐입니다.</p>
-        <p style="font-size: 13px; color: #426b8c;">필요 자원: 필름 조각 10개</p>
-        <button class="btn" onclick="openCapsuleAR()">📷 현장 AR로 타임캡슐 보기</button>
-        <button class="btn" onclick="startMission()">필름 조각 10개로 타임캡슐 열기</button>
-        <button class="btn btn-secondary" onclick="closeModal('discovery-modal')">나중에 하기</button>
+    <div id="discovery-modal" class="modal capsule-choice-modal">
+        <button type="button" class="capsule-choice-primary" onclick="openCapsuleAR()">AR로 타임캡슐 열기</button>
+        <button type="button" class="capsule-choice-secondary" onclick="closeModal('discovery-modal')">나중에 하기</button>
     </div>
 
     <div id="time-capsule-opening" aria-live="polite">
@@ -2817,8 +2851,6 @@ window.addEventListener('DOMContentLoaded',()=>{playProjectIntro();});
                         return;
                     }
                     activeCapsule = cap;
-                    document.getElementById('discovery-title').innerText = `⏳ ${cap.title || '타임캡슐'}`;
-                    document.getElementById('discovery-desc').innerText = cap.desc || '이 타임캡슐을 개봉하시겠습니까?';
                     document.getElementById('discovery-modal').style.display = 'block';
                 });
                 
@@ -3056,8 +3088,6 @@ window.addEventListener('DOMContentLoaded',()=>{playProjectIntro();});
                             banner.innerText = `🎯 [${nearestCapsule.title}] 발견 지점 도달!`;
                             if (!activeCapsule || activeCapsule.id !== nearestCapsule.id) {
                                 activeCapsule = nearestCapsule;
-                                document.getElementById('discovery-title').innerText = `⏳ ${nearestCapsule.title}`;
-                                document.getElementById('discovery-desc').innerText = nearestCapsule.desc;
                                 document.getElementById('discovery-modal').style.display = 'block';
                             }
                         } else if (minDistance <= 100) {
