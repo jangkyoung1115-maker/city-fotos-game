@@ -80,8 +80,6 @@
             background: rgba(0, 0, 0, 0.8); color: white; padding: 10px 20px; border-radius: 20px;
             z-index: 1000; font-size: 13px; text-align: center; max-width: 90%; box-shadow: 0 4px 10px rgba(0,0,0,0.3);
         }
-        /* 테스트 모드에서는 GPS 안내 배너를 표시하지 않습니다. */
-        .guide-banner { display: none !important; }
 
         /* 팝업 모달 스타일 */
         .modal {
@@ -4292,16 +4290,10 @@ function collectFilmFragment(amount=1){
 
 function openProjectGuide(){const el=document.getElementById('project-guide-modal');if(el)el.style.display='block';}
 
-// 방명록은 타임캡슐 ID와 로그인 UID를 조합해 기기 내에서도 분리합니다.
-// Firebase 공유 방명록은 타임캡슐 ID별로만 조회하므로 다른 캡슐의 글이 섞이지 않습니다.
-function getCapsuleMemoryStorageKey(capsuleId){
-  const uid = getBrightProgressUid();
-  return 'bright_capsule_memories_' + encodeURIComponent(String(capsuleId ?? '')) + '_' + encodeURIComponent(uid);
-}
 function getCapsuleMemoryLocal(capsuleId){
-  try{return JSON.parse(localStorage.getItem(getCapsuleMemoryStorageKey(capsuleId))||'[]');}catch(e){return [];}
+  try{return JSON.parse(localStorage.getItem('bright_capsule_memories_'+capsuleId)||'[]');}catch(e){return [];}
 }
-function setCapsuleMemoryLocal(capsuleId,items){localStorage.setItem(getCapsuleMemoryStorageKey(capsuleId),JSON.stringify(items));}
+function setCapsuleMemoryLocal(capsuleId,items){localStorage.setItem('bright_capsule_memories_'+capsuleId,JSON.stringify(items));}
 function escapeMemoryHTML(value){return String(value??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));}
 
 let brightCapsuleMemoryUnsubscribe=null;
@@ -4335,7 +4327,7 @@ async function loadCapsuleMemoryList(capsuleId){
   if(brightCapsuleMemoryUnsubscribe){try{brightCapsuleMemoryUnsubscribe();}catch(e){}brightCapsuleMemoryUnsubscribe=null;}
   renderCapsuleMemoryItems(capsuleId,[]);
   try{
-    brightCapsuleMemoryUnsubscribe=db.collection('capsule_memories').where('capsuleId','==',String(capsuleId)).onSnapshot(snapshot=>{
+    brightCapsuleMemoryUnsubscribe=db.collection('capsule_memories').where('capsuleId','==',capsuleId).onSnapshot(snapshot=>{
       const cloud=[];snapshot.forEach(doc=>cloud.push({...doc.data(),id:doc.id,source:'cloud'}));
       renderCapsuleMemoryItems(capsuleId,cloud);
     },err=>{
@@ -4352,11 +4344,11 @@ async function submitCapsuleMemory(){
   const textValue=document.getElementById('capsule-memory-text').value.trim();
   if(!textValue){alert('기억이나 추억을 입력해 주세요.');return;}
   const capsule=capsuleMemoryTarget;
-  const item={id:'local_'+Date.now()+'_'+Math.random().toString(36).slice(2,7),capsuleId:String(capsule.id),authorUid:getBrightProgressUid(),capsuleTitle:capsule.title||'',region:capsule.region||'',author:document.getElementById('capsule-memory-author').value.trim()||'익명의 참여자',text:textValue,createdAt:new Date().toISOString(),status:'published'};
+  const item={id:'local_'+Date.now()+'_'+Math.random().toString(36).slice(2,7),capsuleId:capsule.id,capsuleTitle:capsule.title||'',region:capsule.region||'',author:document.getElementById('capsule-memory-author').value.trim()||'익명의 참여자',text:textValue,createdAt:new Date().toISOString(),status:'published'};
   const local=getCapsuleMemoryLocal(capsule.id);local.push(item);setCapsuleMemoryLocal(capsule.id,local);
   const status=document.getElementById('capsule-memory-status');status.textContent='기록을 저장했습니다. 다른 이용자와 공유하려고 서버에도 전송합니다.';
   try{
-    const payload={capsuleId:String(item.capsuleId),authorUid:item.authorUid,capsuleTitle:item.capsuleTitle,region:item.region,author:item.author,text:item.text,createdAt:item.createdAt,status:'published'};
+    const payload={capsuleId:item.capsuleId,capsuleTitle:item.capsuleTitle,region:item.region,author:item.author,text:item.text,createdAt:item.createdAt,status:'published'};
     const ref=await db.collection('capsule_memories').add(payload);
     item.id=ref.id;item.source='cloud';setCapsuleMemoryLocal(capsule.id,local.map(x=>x.id.startsWith('local_')&&x.text===item.text&&x.createdAt===item.createdAt?item:x));
     status.textContent='저장 및 공유가 완료되었습니다.';
@@ -4605,7 +4597,7 @@ async function openCapsuleAR(){
   const overlay=document.getElementById('capsule-ar-overlay');
   const frame=document.getElementById('capsule-ar-frame');
   if(!overlay||!frame){alert('3D AR 화면을 불러올 수 없습니다.');return;}
-  // v57과 동일한 방식으로 AR 기록지에 사진과 캡슐 정보를 모두 전달합니다.
+  // 사진 기록지에 필요한 캡슐 정보 전체를 AR 화면으로 전달합니다.
   const photoUrl=resolveCapsulePhotoUrl(activeCapsule);
   if(!photoUrl){alert('이 타임캡슐에는 사진 주소가 등록되어 있지 않습니다.');return;}
   const arQuery=new URLSearchParams({
