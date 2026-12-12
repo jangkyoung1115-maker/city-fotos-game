@@ -773,7 +773,7 @@
   position:relative;width:min(92vw,560px);max-height:88vh;overflow:auto;
   padding:clamp(22px,5vw,38px) clamp(22px,5vw,40px) 18px;
   box-sizing:border-box;color:#49351f;
-  background:#f3e7cb url("./ar/assets/archive_page_paper.png") center/100% 100% no-repeat;
+  background:transparent url("./ar/assets/archive_page_paper.png") center/100% 100% no-repeat;
   filter:drop-shadow(0 16px 35px rgba(0,0,0,.42));
 }
 .archive-record-page{min-height:360px;position:relative}
@@ -3061,9 +3061,9 @@ window.addEventListener('DOMContentLoaded',()=>{playProjectIntro();});
                                 document.getElementById('discovery-modal').style.display = 'block';
                             }
                         } else if (minDistance <= 100) {
-                            banner.innerText = `✨ 내 위치에서 타임캡슐(${nearestCapsule.title})까지 ${Math.round(minDistance)}m · 캡슐 표시는 지도 좌표에 고정`;
+                            banner.innerText = `✨ 내 위치에서 타임캡슐(${nearestCapsule.title})까지 ${Math.round(minDistance)}m`;
                         } else {
-                            banner.innerText = `내 위치에서 가장 가까운 타임캡슐까지 약 ${Math.round(minDistance)}m · 지도 마커는 고정 좌표`;
+                            banner.innerText = `내 위치에서 가장 가까운 타임캡슐까지 약 ${Math.round(minDistance)}m`;
                         }
                     }
                 },
