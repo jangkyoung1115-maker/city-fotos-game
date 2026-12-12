@@ -2622,14 +2622,16 @@ window.addEventListener('DOMContentLoaded',()=>{playProjectIntro();});
             catch (e) { console.warn('수집 타임캡슐 기록을 읽지 못했습니다.', e); return []; }
         }
         function isCapsuleCollected(capsuleId) {
-            return getCollectedCapsuleRecords().some(item => item && item.id === capsuleId);
+            const targetId = String(capsuleId ?? '');
+            if (!targetId) return false;
+            return getCollectedCapsuleRecords().some(item => item && String(item.id ?? '') === targetId);
         }
         function saveCollectedCapsuleRecord(capsule) {
             if (!capsule || !capsule.id) return;
             const records = getCollectedCapsuleRecords();
             if (!records.some(item => item.id === capsule.id)) {
                 records.push({
-                    id: capsule.id, title: capsule.title || '광명의 기억',
+                    id: String(capsule.id), title: capsule.title || '광명의 기억',
                     region: capsule.region || '', photoYear: capsule.photoYear || '',
                     desc: capsule.desc || '', url: resolveCapsulePhotoUrl(capsule),
                     capsuleLevel: capsule.capsuleLevel === 'lv2' ? 'lv2' : 'lv1',
@@ -2843,7 +2845,7 @@ window.addEventListener('DOMContentLoaded',()=>{playProjectIntro();});
                     console.warn('좌표가 올바르지 않아 타임캡슐 마커를 건너뜁니다:', cap.id, cap.lat, cap.lon);
                     return;
                 }
-                let collected = isCapsuleCollected(cap.id) || album.some(item => item.id === cap.id);
+                let collected = isCapsuleCollected(cap.id) || album.some(item => String(item.id ?? '') === String(cap.id ?? ''));
                 
                 // 기존 문서에 레벨 필드가 없으면 LV.1로 일괄 표시합니다.
                 const capsuleLevel = cap.capsuleLevel === 'lv2' ? 'lv2' : 'lv1';
@@ -2857,7 +2859,7 @@ window.addEventListener('DOMContentLoaded',()=>{playProjectIntro();});
                 // GPS로 해당 타임캡슐 15m 이내에 접근한 경우에만 클릭하여 개봉할 수 있습니다.
                 marker.on('click', function() {
                     const latestAlbum = getAlbum();
-                    if (isCapsuleCollected(cap.id) || latestAlbum.some(item => item.id === cap.id)) {
+                    if (isCapsuleCollected(cap.id) || latestAlbum.some(item => String(item.id ?? '') === String(cap.id ?? ''))) {
                         activeCapsule = cap;
                         openCollectedCapsulePhoto(cap);
                         return;
@@ -3114,7 +3116,7 @@ window.addEventListener('DOMContentLoaded',()=>{playProjectIntro();});
 
                     let banner = document.getElementById('guide-banner');
                     if (nearestCapsule) {
-                        let isCollected = isCapsuleCollected(nearestCapsule.id) || album.some(item => item.id === nearestCapsule.id);
+                        let isCollected = isCapsuleCollected(nearestCapsule.id) || album.some(item => String(item.id ?? '') === String(nearestCapsule.id ?? ''));
                         if (minDistance <= 15 && !isCollected) {
                             banner.innerText = `🎯 [${nearestCapsule.title}] 발견 지점 도달!`;
                             if (!activeCapsule || activeCapsule.id !== nearestCapsule.id) {
@@ -3450,7 +3452,7 @@ window.addEventListener('DOMContentLoaded',()=>{playProjectIntro();});
                 alert("먼저 타임캡슐 발견 지점에 도착해주세요.");
                 return;
             }
-            if (isCapsuleCollected(activeCapsule.id) || getAlbum().some(item => item.id === activeCapsule.id)) {
+            if (isCapsuleCollected(activeCapsule.id) || getAlbum().some(item => String(item.id ?? '') === String(activeCapsule.id ?? ''))) {
                 alert("이미 수집한 타임캡슐입니다. 지도에 남은 빛의 흔적을 눌러 사진을 다시 볼 수 있습니다.");
                 closeModal('discovery-modal');
                 return;
@@ -4741,6 +4743,14 @@ async function submitPersonalMonument(){
 
 async function openCapsuleAR(){
   if(!activeCapsule){alert('먼저 타임캡슐을 선택해 주세요.');return;}
+  // 개봉 완료 캡슐은 현장 AR을 다시 실행하지 않고, 게임 화면의 보관 기록지만 엽니다.
+  if(isCapsuleCollected(activeCapsule.id) || getAlbum().some(item => String(item.id ?? '') === String(activeCapsule.id ?? ''))){
+    const alreadyOpened = activeCapsule;
+    closeModal('discovery-modal');
+    activeCapsule = null;
+    openCollectedCapsulePhoto(alreadyOpened);
+    return;
+  }
   if(typeof isFirstGPS!=='undefined' && isFirstGPS){alert('현재 위치를 확인하는 중입니다. GPS 위치 확인 후 다시 시도해 주세요.');return;}
   const dist=getDistanceFromLatLonInMeters(currentLat,currentLon,Number(activeCapsule.lat),Number(activeCapsule.lon));
   if(!Number.isFinite(dist)||dist>15){alert('타임캡슐 위치에서 15m 이내에 도착해야 현장 AR을 열 수 있습니다. 현재 거리: 약 '+Math.round(dist)+'m');return;}
@@ -4793,6 +4803,8 @@ function closeCapsuleAR(){
   if(discovery)discovery.style.display='none';
   // 개봉 직후 GPS 감시 콜백이 이전 선택 상태로 팝업을 다시 띄우지 않도록 초기화합니다.
   activeCapsule=null;
+  currentMissionCapsule=null;
+  window.__brightCapsuleARJustClosed=true;
   if(typeof renderAllMarkers==='function')renderAllMarkers();
   if(typeof updateProjectProgressUI==='function')updateProjectProgressUI();
 }
