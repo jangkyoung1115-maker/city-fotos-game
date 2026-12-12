@@ -8,7 +8,7 @@
         #stage{position:absolute;inset:0}canvas{display:block}
         #top{position:absolute;top:16px;left:16px;right:16px;display:flex;justify-content:space-between;align-items:center;pointer-events:none}
         #title{font-size:14px;letter-spacing:.08em;color:#cfe8ff;text-shadow:0 0 12px #299dff}
-        #hint{position:absolute;bottom:24px;left:12px;right:12px;text-align:center;font-size:clamp(10px,3.1vw,14px);line-height:1.25;white-space:nowrap;color:#d8e8ff;text-shadow:0 1px 8px #000;pointer-events:none}
+        #hint{position:absolute;bottom:24px;left:16px;right:16px;text-align:center;font-size:14px;color:#d8e8ff;text-shadow:0 1px 8px #000;pointer-events:none}
         #progress{position:absolute;bottom:66px;left:15%;width:70%;height:3px;background:#20304c;border-radius:5px;overflow:hidden}
         #bar{height:100%;width:0;background:linear-gradient(90deg,#38d9ff,#8c6bff,#f3aaff);box-shadow:0 0 12px #62caff}
         #restart{display:none;position:absolute;bottom:105px;left:50%;transform:translateX(-50%);border:1px solid #83dfff;background:#102544cc;color:#eafaff;border-radius:24px;padding:10px 20px}
@@ -21,7 +21,7 @@
         #pageLabel{align-self:center;color:#fff;background:#071326cc;padding:8px 12px;border-radius:18px;font-size:12px}
         #photoModal{display:none;position:absolute;inset:0;z-index:20;background:rgba(2,4,11,.12);align-items:center;justify-content:center;flex-direction:column;padding:12px;gap:10px;touch-action:none}
         #photoModal img{display:block;width:min(88vw,1100px);max-height:68vh;height:auto;aspect-ratio:auto;object-fit:contain;object-position:center;border:1px solid rgba(255,239,208,.8);box-shadow:0 8px 40px #0008;background:transparent;opacity:1;transform:scale(1);transform-origin:center center;touch-action:none;user-select:none;-webkit-user-drag:none}
-        #pageCorner,#leftTurn{display:none;position:absolute;z-index:30;width:14px;height:18px;padding:0;border:0;border-radius:0;background:transparent;color:#4a2b17;font-family:Georgia,serif;font-size:19px;line-height:18px;font-weight:500;box-shadow:none;touch-action:manipulation;cursor:pointer;text-align:center;text-shadow:0 1px 1px rgba(255,245,220,.75);pointer-events:auto}
+        #pageCorner,#leftTurn{display:none;position:fixed;z-index:30000;width:22px;height:22px;padding:0;border:0;border-radius:0;background:transparent;color:#4a2b17;font-family:Georgia,serif;font-size:18px;line-height:22px;font-weight:500;box-shadow:none;touch-action:manipulation;cursor:pointer;text-align:center;text-shadow:0 1px 1px rgba(255,245,220,.85);pointer-events:auto}
         #pageCorner:active,#leftTurn:active{transform:scale(.9);background:transparent;color:#3f2b19}
         #photoModal .actions{display:flex;gap:10px;flex-wrap:wrap;justify-content:center}
         #photoModal .note{font-size:12px;color:#fff;text-align:center;text-shadow:0 1px 5px #000;background:rgba(0,0,0,.34);padding:4px 9px;border-radius:12px}\n        #photoModal .gestureHelp{font-size:12px;color:#fff;text-align:center;text-shadow:0 1px 5px #000;background:rgba(0,0,0,.34);padding:5px 10px;border-radius:12px}\n        #photoModal .actions{gap:8px}\n        #photoModal .actions button{font-size:12px;padding:9px 12px}
@@ -239,8 +239,11 @@
     const archiveCard=new THREE.Mesh(new THREE.PlaneGeometry(1.62,1.25),archiveMat);archiveCard.position.set(0,0,.78);archiveGroup.add(archiveCard);
     let currentPage=0, pageTurning=false, turnPivot=null, turnMesh=null, turnStart=0, turnDirection=1, turnGeometry=null, turnBase=null, turnOldTex=null, homePose=null, photoOnly=false; const raycaster=new THREE.Raycaster(), pointerNdc=new THREE.Vector2();
     const pagePaperImage=new Image();pagePaperImage.src='./assets/archive_page_paper.png';
-function getGuestbookEntries(){try{return JSON.parse(localStorage.getItem('brightShiningGuestbook')||'[]').map((e,i)=>({...e,id:e.id||('legacy-'+i)}));}catch(e){return [];}}
-    function saveGuestbookEntries(entries){try{localStorage.setItem('brightShiningGuestbook',JSON.stringify(entries));return true;}catch(e){hint.textContent='방명록을 저장하지 못했습니다.';return false;}}
+    // 각 AR 기록지는 capsuleId별 방명록을 사용합니다. 이전 공통 예시 방명록은 불러오지 않습니다.
+    const guestbookCapsuleId=new URLSearchParams(location.search).get('capsuleId')||'unassigned';
+    const guestbookStorageKey='brightShiningGuestbook_'+encodeURIComponent(String(guestbookCapsuleId));
+    function getGuestbookEntries(){try{return JSON.parse(localStorage.getItem(guestbookStorageKey)||'[]').map((e,i)=>({...e,id:e.id||('entry-'+i)}));}catch(e){return [];}}
+    function saveGuestbookEntries(entries){try{localStorage.setItem(guestbookStorageKey,JSON.stringify(entries));return true;}catch(e){hint.textContent='방명록을 저장하지 못했습니다.';return false;}}
     function guestbookPages(){
      const all=getGuestbookEntries();
      const roots=all.filter(e=>!e.replyTo);
@@ -271,22 +274,14 @@ function getGuestbookEntries(){try{return JSON.parse(localStorage.getItem('brigh
      if(page.length||!pages.length)pages.push(page);
      return pages;
     }
-    function guestbookMaxPage(){return 1+guestbookPages().length;}
+    function guestbookMaxPage(){return guestbookPages().length;}
     function makePageTexture(page){
      const c=document.createElement('canvas');c.width=1448;c.height=1086;const x=c.getContext('2d');
      if(pagePaperImage.complete && pagePaperImage.naturalWidth){x.drawImage(pagePaperImage,0,0,c.width,c.height);}else{x.fillStyle='#d8bd8e';x.fillRect(0,0,c.width,c.height);}
      x.textBaseline='alphabetic';
-     if(page===1){
-      x.fillStyle='#100700';x.font='bold 58px Georgia, "Noto Serif KR", serif';
-      x.fillText('기록의 뒷이야기',210,260);
-      x.strokeStyle='#78301b';x.lineWidth=3;x.beginPath();x.moveTo(205,300);x.lineTo(900,286);x.stroke();
-      x.fillStyle='#140900';x.font='bold 44px Georgia, "Noto Serif KR", serif';
-      const lines=['이 사진에 담긴 장소와 모습, 그리고 사람들의 이야기를 기록합니다.','촬영 시기와 장소, 사진에 얽혀있는 당시의 일상과 변화를','함께 정리하여 기억을 이어갑니다. 지금은 어떤 모습으로','변해 있는지, 그 변화를 통해 이곳의 시간을 다시 돌아봅니다.'];
-      lines.forEach((t,i)=>x.fillText(t,210,390+i*76));
-      x.fillStyle='#1b0b03';x.font='bold italic 29px Georgia,serif';x.fillText('ARCHIVE NOTE',210,940);
-     }else{
-      const firstGuestbookPage=page===2;
-      const pageItems=guestbookPages()[page-2]||[];
+     {
+      const firstGuestbookPage=page===1;
+      const pageItems=guestbookPages()[page-1]||[];
       let y=firstGuestbookPage?500:270;
       if(firstGuestbookPage){
        x.fillStyle='#241006';x.font='bold 48px Georgia, "Noto Serif KR", serif';
@@ -331,14 +326,14 @@ function getGuestbookEntries(){try{return JSON.parse(localStorage.getItem('brigh
     }
     let selectedGuestbookEntry=null;
     function handleRecordTap(e){
-     if(!opened||currentPage<2||photoOnly||pageTurning||frontAlign)return false;
+     if(!opened||currentPage<1||photoOnly||pageTurning||frontAlign)return false;
      pointerNdc.x=(e.clientX/innerWidth)*2-1;pointerNdc.y=-(e.clientY/innerHeight)*2+1;
      raycaster.setFromCamera(pointerNdc,camera);
      const hit=raycaster.intersectObject(archiveCard)[0];if(!hit||!hit.uv)return false;
      const px=hit.uv.x*1448,py=(1-hit.uv.y)*1086;
      // Tap any unused writing area to compose a new memory. The lower edge is kept clear for the page mark.
      if(px<170||px>1320||py<170||py>970)return false;
-     const items=guestbookPages()[currentPage-2]||[];let y=currentPage===2?500:270,chosen=null;
+     const items=guestbookPages()[currentPage-1]||[];let y=currentPage===1?500:270,chosen=null;
      for(const item of items){
       const mainTop=y-34,mainBottom=y+38+item.lines.length*40;
       if(py>=mainTop&&py<=mainBottom){chosen=item.entry;break;}
@@ -360,7 +355,7 @@ function getGuestbookEntries(){try{return JSON.parse(localStorage.getItem('brigh
      return true;
     }
     function renderGuestbookEntries(){ /* 기록은 종이 위에 직접 표시합니다. */ }
-    function setPage(n){currentPage=Math.max(0,Math.min(guestbookMaxPage(),n));if(currentPage===0)archiveMat.map=archiveTexture;else archiveMat.map=makePageTexture(currentPage);archiveMat.needsUpdate=true;pageLabel.textContent='';guestbookPanel.style.display='none';guestbookForm.style.display='none';hint.textContent=currentPage>=2?'빈 곳을 눌러 기억을 남기고, 글을 눌러 답글을 달아보세요.':'';}
+    function setPage(n){currentPage=Math.max(0,Math.min(guestbookMaxPage(),n));if(currentPage===0)archiveMat.map=archiveTexture;else archiveMat.map=makePageTexture(currentPage);archiveMat.needsUpdate=true;pageLabel.textContent='';guestbookPanel.style.display='none';guestbookForm.style.display='none';hint.textContent='';}
     function showPhoto(){
      if(!capsulePhotoUrl){hint.textContent='이 기록지에는 사진 URL이 등록되어 있지 않습니다.';return;}
      largePhoto.onerror=()=>{hint.textContent='원본 사진을 열지 못했습니다. 사진 URL의 공개 접근 권한을 확인해 주세요.';};
@@ -586,7 +581,7 @@ function getGuestbookEntries(){try{return JSON.parse(localStorage.getItem('brigh
      if(elapsed<1.2)hint.textContent='';
      else if(elapsed<2.25)hint.textContent='';
      else if(elapsed<3.6)hint.textContent='';
-     if(elapsed>=3.75){if(!window.__brightArchiveReady){hint.textContent='';return;}const pose=getFrontRecordPose();archiveGroup.position.copy(pose.position);archiveGroup.quaternion.copy(pose.quaternion);archiveGroup.scale.setScalar(pose.scale);homePose={position:pose.position.clone(),quaternion:pose.quaternion.clone(),scale:pose.scale};opened=true;opening=false;restart.style.display='none';frontView.style.display='flex';recordControls.style.display='none';pageCorner.style.display='block';leftTurn.style.display='block';setPage(0);hint.textContent='사진은 눌러서 원본을, 화살표로 다음 기록을 확인하세요.';bar.style.width='100%';}
+     if(elapsed>=3.75){if(!window.__brightArchiveReady){hint.textContent='';return;}const pose=getFrontRecordPose();archiveGroup.position.copy(pose.position);archiveGroup.quaternion.copy(pose.quaternion);archiveGroup.scale.setScalar(pose.scale);homePose={position:pose.position.clone(),quaternion:pose.quaternion.clone(),scale:pose.scale};opened=true;opening=false;restart.style.display='none';frontView.style.display='flex';recordControls.style.display='none';pageCorner.style.display='block';leftTurn.style.display='none';setPage(0);updatePageCornerPosition();hint.textContent='';bar.style.width='100%';}
     }
     function reset(){
      root.rotation.set(0,0,0);root.scale.setScalar(1);
@@ -764,9 +759,14 @@ function getGuestbookEntries(){try{return JSON.parse(localStorage.getItem('brigh
      archiveGroup.localToWorld(pr);archiveGroup.localToWorld(pl);pr.project(camera);pl.project(camera);
      const xr=(pr.x*.5+.5)*innerWidth,yr=(-pr.y*.5+.5)*innerHeight,xl=(pl.x*.5+.5)*innerWidth,yl=(-pl.y*.5+.5)*innerHeight;
      // Keep both controls visibly inside the parchment, not outside its projected edge.
-     pageCorner.style.left=`${Math.max(3,Math.min(innerWidth-27,xr-18))}px`;
-     pageCorner.style.top=`${Math.max(3,Math.min(innerHeight-32,yr-18))}px`;
-     pageCorner.style.display=currentPage<guestbookMaxPage()?'flex':'none';leftTurn.style.display=currentPage>0?'flex':'none';pageCorner.style.pointerEvents='auto';leftTurn.style.pointerEvents='auto';leftTurn.style.left=`${Math.max(3,Math.min(innerWidth-27,xl+5))}px`;leftTurn.style.top=`${Math.max(3,Math.min(innerHeight-32,yl-18))}px`;
+     pageCorner.style.left=`${Math.max(3,Math.min(innerWidth-25,xr-17))}px`;
+     pageCorner.style.top=`${Math.max(3,Math.min(innerHeight-25,yr-17))}px`;
+     leftTurn.style.left=`${Math.max(3,Math.min(innerWidth-25,xl+4))}px`;
+     leftTurn.style.top=`${Math.max(3,Math.min(innerHeight-25,yl-17))}px`;
+     // 표지에는 다음 화살표, 다음 기록 페이지에는 이전/다음 화살표를 종이 하단 모서리에 표시합니다.
+     pageCorner.style.display=currentPage<guestbookMaxPage()?'block':'none';
+     leftTurn.style.display=currentPage>0?'block':'none';
+     pageCorner.style.pointerEvents='auto';leftTurn.style.pointerEvents='auto';
     }
     function animate(){requestAnimationFrame(animate);const t=clock.getElapsedTime();if(!opening&&!opened)root.rotation.y+=.0025;if(opening)updateOpening(t);if(pageTurning)updatePageTurn();updatePageCornerPosition();if(frontAlign){const q=Math.min(1,(performance.now()-frontAlign.start)/frontAlign.duration);const eased=q*q*(3-2*q);archiveGroup.quaternion.copy(frontAlign.from).slerp(frontAlign.to,eased);archiveGroup.position.lerpVectors(frontAlign.fromPos,frontAlign.toPos,eased);archiveGroup.scale.setScalar(THREE.MathUtils.lerp(frontAlign.fromScale,frontAlign.toScale,eased));if(q>=1){archiveGroup.quaternion.copy(frontAlign.to);archiveGroup.position.copy(frontAlign.toPos);archiveGroup.scale.setScalar(frontAlign.toScale);frontAlign=null;hint.textContent='';}}renderer.render(scene,camera)}
     animate();
