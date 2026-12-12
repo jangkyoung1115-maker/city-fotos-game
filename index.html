@@ -4711,11 +4711,36 @@ async function openCapsuleAR(){
   const overlay=document.getElementById('capsule-ar-overlay');
   const frame=document.getElementById('capsule-ar-frame');
   if(!overlay||!frame){alert('3D AR 화면을 불러올 수 없습니다.');return;}
+  const photoUrl=resolveCapsulePhotoUrl(activeCapsule);
+  if(!photoUrl){alert('이 타임캡슐에는 사진 주소가 등록되어 있지 않습니다.');return;}
+
+  // 현장 AR을 처음 열면 타임캡슐을 발견 완료 처리합니다.
+  // 이후 지도에서는 크리스털 대신 빛의 흔적만 남고, 그 흔적을 누르면 기록지를 다시 볼 수 있습니다.
+  const wasCollected=isCapsuleCollected(activeCapsule.id) || getAlbum().some(item=>item.id===activeCapsule.id);
+  if(!wasCollected){
+    saveCollectedCapsuleRecord(activeCapsule);
+    const album=getAlbum();
+    if(!album.some(item=>item.id===activeCapsule.id)){
+      album.push({
+        id:activeCapsule.id,
+        title:activeCapsule.title||'광명의 기억',
+        region:activeCapsule.region||'',
+        photoYear:activeCapsule.photoYear||'',
+        date:new Date().toLocaleDateString(),
+        url:photoUrl,
+        desc:activeCapsule.desc||''
+      });
+      localStorage.setItem('gwangmyeong_album',JSON.stringify(album));
+    }
+    renderAllMarkers();
+    updateProjectProgressUI();
+  }
+
   // 운영 모드: 검증된 AR 기록지에 필요한 캡슐 정보를 전달합니다.
   const arQuery=new URLSearchParams({
     title:activeCapsule.title||'타임캡슐',
     capsuleId:activeCapsule.id||'',
-    photoUrl:resolveCapsulePhotoUrl(activeCapsule),
+    photoUrl:photoUrl,
     photoYear:activeCapsule.photoYear||'',
     region:activeCapsule.region||'',
     desc:activeCapsule.desc||''
