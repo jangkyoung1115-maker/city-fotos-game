@@ -766,6 +766,39 @@
         }
         .bright-minimal-marker-popup .maplibregl-popup-tip { display:none !important; }
 
+
+<style id="archive-record-overlay-style">
+#archive-record-overlay{font-family:Georgia,"Noto Serif KR",serif}
+.archive-record-paper{
+  position:relative;width:min(92vw,560px);max-height:88vh;overflow:auto;
+  padding:clamp(22px,5vw,38px) clamp(22px,5vw,40px) 18px;
+  box-sizing:border-box;color:#49351f;
+  background:#f3e7cb url("./ar/assets/archive_page_paper.png") center/100% 100% no-repeat;
+  filter:drop-shadow(0 16px 35px rgba(0,0,0,.42));
+}
+.archive-record-page{min-height:360px;position:relative}
+.archive-record-photo-frame{width:100%;height:min(38vh,300px);display:flex;align-items:center;justify-content:center;margin:0 auto 16px}
+.archive-record-photo-frame img{max-width:100%;max-height:100%;object-fit:contain;border:5px solid rgba(255,250,236,.88);box-shadow:0 2px 9px #6d512833}
+.archive-record-heading{display:flex;justify-content:space-between;align-items:flex-start;gap:10px;border-bottom:1px solid rgba(108,78,43,.45);padding-bottom:8px}
+.archive-record-heading h2{font-size:clamp(18px,4.5vw,24px);font-weight:500;margin:0;line-height:1.35}
+.archive-record-date{text-align:right;flex:0 0 auto;font-size:13px;line-height:1.5}
+.archive-record-date small{display:block;font-size:11px}
+#archive-record-desc{font-size:clamp(13px,3.3vw,16px);line-height:1.75;white-space:pre-wrap;margin:12px 0 30px}
+.archive-record-foot{position:absolute;bottom:0;left:0;font-size:9px;font-style:italic;letter-spacing:.04em;color:#856b49}
+#archive-record-back h2{font-size:clamp(17px,4.2vw,22px);font-weight:500;margin:10px 0 8px;border-bottom:1px solid #a88b62;padding-bottom:9px}
+.archive-record-intro{font-size:12px;line-height:1.6;margin:0 0 12px;color:#715b3e}
+.archive-record-memory-list{max-height:48vh;overflow:auto;font-size:13px;line-height:1.65}
+.archive-record-memory-list .capsule-memory-item{padding:9px 0;border-bottom:1px solid rgba(120,88,50,.25);color:#382918}
+.archive-record-memory-list .capsule-memory-meta{font-size:10px;color:#806c50;margin-top:3px}
+.archive-record-controls{display:flex;align-items:center;justify-content:space-between;margin:12px 0 8px}
+.archive-record-controls button{border:0;background:transparent;color:#654728;font-size:28px;padding:0 12px}
+#archive-record-page-label{font-size:11px;color:#765d3c}
+.archive-record-actions{display:flex;gap:8px;justify-content:center;flex-wrap:wrap}
+.archive-record-actions button{border:1px solid #98764c;border-radius:20px;background:rgba(255,248,230,.78);color:#4b351e;padding:9px 13px;font-size:12px;font-weight:600}
+.archive-record-hint{text-align:center;font-size:10px;color:#846c4a;margin-top:8px}
+@media(max-height:700px){.archive-record-paper{max-height:84vh;padding-top:18px}.archive-record-photo-frame{height:28vh}.archive-record-page{min-height:300px}}
+</style>
+
 </style>
 <!-- v45: photo preload guard + layered LV.1 opening poses -->
 
@@ -2064,24 +2097,8 @@ window.addEventListener('DOMContentLoaded',()=>{playProjectIntro();});
                 this._map = target._map || target;
                 return this;
             }
-            bindPopup(html) {
-                this.popupHTML = html;
-                this.element.addEventListener('mouseenter', () => {
-                    if (this.popupHTML) {
-                        this.popup = new maplibregl.Popup({
-                            offset: 14,
-                            closeButton: false,
-                            closeOnClick: false,
-                            className: 'bright-minimal-marker-popup'
-                        })
-                            .setLngLat(this.marker.getLngLat()).setHTML(this.popupHTML).addTo(this._map);
-                    }
-                });
-                this.element.addEventListener('mouseleave', () => {
-                    if (this.popup) { this.popup.remove(); this.popup = null; }
-                });
-                return this;
-            }
+            // 지도 오브제 주변의 설명 팝업은 표시하지 않습니다.
+            bindPopup(html) { return this; }
             on(name, fn) {
                 if (!this.handlers[name]) this.handlers[name] = [];
                 this.handlers[name].push(fn);
@@ -2787,7 +2804,7 @@ window.addEventListener('DOMContentLoaded',()=>{playProjectIntro();});
                     const latestAlbum = getAlbum();
                     if (isCapsuleCollected(cap.id) || latestAlbum.some(item => item.id === cap.id)) {
                         activeCapsule = cap;
-                        openCapsuleAR();
+                        openCollectedCapsulePhoto(cap);
                         return;
                     }
                     if (!Number.isFinite(currentLat) || !Number.isFinite(currentLon)) {
@@ -3742,30 +3759,41 @@ window.addEventListener('DOMContentLoaded',()=>{playProjectIntro();});
                 url: photo.url || resolveCapsulePhotoUrl(capsule)
             };
             photoDetailReturnModal = 'map-after-capsule';
-            document.getElementById('detail-title').innerText = currentMissionCapsule.title || '광명의 기억';
-            document.getElementById('detail-img').src = resolveCapsulePhotoUrl(currentMissionCapsule) || '';
-            document.getElementById('detail-img').style.transform = 'scale(1)';
-            document.getElementById('detail-desc').innerText = currentMissionCapsule.desc || '등록된 사진 설명이 없습니다.';
-            document.getElementById('detail-date').innerText = '촬영 시기: ' + (currentMissionCapsule.photoYear || '미상');
-            document.getElementById('detail-meta').innerText = '장소: ' + (currentMissionCapsule.region || '미상');
-            document.getElementById('memory-carousel-count').innerText = '수집한 타임캡슐 사진';
-            document.getElementById('memory-prev').disabled = true;
-            document.getElementById('memory-next').disabled = true;
-            const saveButton = document.getElementById('detail-save-album-btn');
-            if (saveButton) {
-                const alreadySaved = getAlbum().some(entry => entry.id === capsule.id);
-                saveButton.style.display = 'block';
-                saveButton.disabled = alreadySaved;
-                saveButton.textContent = alreadySaved ? '✓ 사진첩에 저장됨' : '📚 사진첩에 저장';
-            }
-            // 이미 발견한 타임캡슐의 지도 흔적을 다시 눌러도
-            // 해당 캡슐의 기억 작성·열람 기능을 사용할 수 있도록 연결합니다.
-            const memoryButton = document.getElementById('detail-memory-record-btn');
-            if (memoryButton) {
-                memoryButton.style.display = 'block';
-                memoryButton.textContent = '✍ 이 장소에 기억 남기기 · 기록 보기';
-            }
-            document.getElementById('photo-detail-modal').style.display = 'block';
+            const setText=(id,value)=>{const el=document.getElementById(id);if(el)el.textContent=value||'';};
+            setText('archive-record-title',currentMissionCapsule.title||'광명의 기억');
+            setText('archive-record-year',currentMissionCapsule.photoYear||'촬영 시기 미상');
+            setText('archive-record-region',currentMissionCapsule.region||'광명시');
+            setText('archive-record-desc',currentMissionCapsule.desc||'');
+            const image=document.getElementById('archive-record-photo');
+            if(image){image.src=resolveCapsulePhotoUrl(currentMissionCapsule)||'';image.onclick=()=>openArchiveRecordPhoto();}
+            showArchiveRecordPage(0);
+            document.getElementById('archive-record-overlay').style.display='flex';
+            loadCapsuleMemoryList(capsule.id);
+        }
+
+        function showArchiveRecordPage(page){
+            const front=document.getElementById('archive-record-front');
+            const back=document.getElementById('archive-record-back');
+            if(!front||!back)return;
+            front.style.display=page===0?'block':'none';
+            back.style.display=page===1?'block':'none';
+            const label=document.getElementById('archive-record-page-label');
+            if(label)label.textContent=page===0?'기록 · 1 / 2':'기억 · 2 / 2';
+            const list=document.getElementById('capsule-memory-list');
+            const target=document.getElementById('archive-record-memory-list');
+            if(list&&target)target.innerHTML=list.innerHTML;
+        }
+
+        function closeArchiveRecord(){
+            const overlay=document.getElementById('archive-record-overlay');
+            if(overlay)overlay.style.display='none';
+        }
+
+        function openArchiveRecordPhoto(){
+            const src=document.getElementById('archive-record-photo')?.src;
+            if(!src)return;
+            const w=window.open('','_blank');
+            if(w){w.document.write('<!doctype html><meta name="viewport" content="width=device-width,initial-scale=1"><img src="'+src.replace(/"/g,'&quot;')+'" style="display:block;max-width:100%;height:auto;margin:auto">');w.document.close();}
         }
 
         function openCapsulePhotoDetail() {
@@ -4246,6 +4274,38 @@ function startBrightProjectGame(){
   </div>
 </div>
 
+
+<!-- 발견한 타임캡슐: 카메라 AR 없이 게임 화면 위에서 열람하는 기록지 -->
+<div id="archive-record-overlay" style="display:none;position:fixed;inset:0;z-index:19990;background:rgba(8,13,22,.78);align-items:center;justify-content:center;padding:18px 14px;box-sizing:border-box">
+  <div class="archive-record-paper" role="dialog" aria-modal="true" aria-label="타임캡슐 사진 기록지">
+    <section id="archive-record-front" class="archive-record-page">
+      <div class="archive-record-photo-frame"><img id="archive-record-photo" alt="과거 사진"></div>
+      <div class="archive-record-heading">
+        <h2 id="archive-record-title"></h2>
+        <div class="archive-record-date"><span id="archive-record-year"></span><small id="archive-record-region"></small></div>
+      </div>
+      <p id="archive-record-desc"></p>
+      <div class="archive-record-foot">BRIGHT AND SHINING · ARCHIVE RECORD</div>
+    </section>
+    <section id="archive-record-back" class="archive-record-page" style="display:none">
+      <h2>이 장소를 기억하는 사람들</h2>
+      <p class="archive-record-intro">서로 다른 사람들의 기억이 모여 이 장소의 새로운 역사가 됩니다.</p>
+      <div id="archive-record-memory-list" class="archive-record-memory-list">기억을 불러오는 중입니다.</div>
+      <div class="archive-record-foot">VISITOR MEMORIES</div>
+    </section>
+    <div class="archive-record-controls">
+      <button type="button" id="archive-record-prev" onclick="showArchiveRecordPage(0)">‹</button>
+      <span id="archive-record-page-label">기록 · 1 / 2</span>
+      <button type="button" id="archive-record-next" onclick="showArchiveRecordPage(1)">›</button>
+    </div>
+    <div class="archive-record-actions">
+      <button type="button" id="archive-record-memory-btn" onclick="openCapsuleMemoryPanel()">기억 남기기 · 기록 보기</button>
+      <button type="button" onclick="closeArchiveRecord()">닫기</button>
+    </div>
+    <div class="archive-record-hint" id="archive-record-hint">사진은 눌러서 원본을 확인하세요.</div>
+  </div>
+</div>
+
 <!-- 복원된 3D 현장 AR: Android Studio 시연 프로젝트를 별도 화면으로 연결 -->
 <div id="capsule-ar-overlay" aria-label="3D 현장 AR 타임캡슐" style="display:none;position:fixed;inset:0;z-index:20000;background:#000;color:white">
   <iframe id="capsule-ar-frame" title="빛나고 밝은 3D 타임캡슐 AR" allow="camera; autoplay; fullscreen; accelerometer; gyroscope" allowfullscreen style="position:absolute;inset:0;width:100%;height:100%;border:0;background:#000"></iframe>
@@ -4346,8 +4406,15 @@ function renderCapsuleMemoryItems(capsuleId,cloudItems=[]){
   local.forEach(x=>byId.set(x.id,x));
   cloudItems.forEach(x=>byId.set(x.id,x));
   const items=[...byId.values()].sort((a,b)=>String(b.createdAt||'').localeCompare(String(a.createdAt||'')));
-  if(!items.length){list.innerHTML='<p style="font-size:12px;color:#789">아직 남겨진 기억이 없습니다. 첫 번째 기록을 남겨보세요.</p>';return;}
+  if(!items.length){
+    list.innerHTML='<p style="font-size:12px;color:#789">아직 남겨진 기억이 없습니다. 첫 번째 기록을 남겨보세요.</p>';
+    const archiveList=document.getElementById('archive-record-memory-list');
+    if(archiveList)archiveList.innerHTML='<p>아직 남겨진 기억이 없습니다. 첫 번째 기록을 남겨보세요.</p>';
+    return;
+  }
   list.innerHTML=items.map(item=>`<div class="capsule-memory-item">${escapeMemoryHTML(item.text)}<div class="capsule-memory-meta">${escapeMemoryHTML(item.author||'익명의 참여자')} · ${escapeMemoryHTML((item.createdAt||'').slice(0,10)||'날짜 미상')}</div></div>`).join('');
+  const archiveList=document.getElementById('archive-record-memory-list');
+  if(archiveList)archiveList.innerHTML=list.innerHTML;
 }
 
 async function loadCapsuleMemoryList(capsuleId){
