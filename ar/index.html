@@ -586,7 +586,7 @@ function getGuestbookEntries(){try{return JSON.parse(localStorage.getItem('brigh
      if(elapsed<1.2)hint.textContent='';
      else if(elapsed<2.25)hint.textContent='';
      else if(elapsed<3.6)hint.textContent='';
-     if(elapsed>=3.75){if(!window.__brightArchiveReady){hint.textContent='';return;}const pose=getFrontRecordPose();archiveGroup.position.copy(pose.position);archiveGroup.quaternion.copy(pose.quaternion);archiveGroup.scale.setScalar(pose.scale);homePose={position:pose.position.clone(),quaternion:pose.quaternion.clone(),scale:pose.scale};opened=true;opening=false;restart.style.display='none';frontView.style.display='flex';recordControls.style.display='none';pageCorner.style.display='block';leftTurn.style.display='block';setPage(0);hint.textContent='';bar.style.width='100%';}
+     if(elapsed>=3.75){if(!window.__brightArchiveReady){hint.textContent='';return;}const pose=getFrontRecordPose();archiveGroup.position.copy(pose.position);archiveGroup.quaternion.copy(pose.quaternion);archiveGroup.scale.setScalar(pose.scale);homePose={position:pose.position.clone(),quaternion:pose.quaternion.clone(),scale:pose.scale};opened=true;opening=false;restart.style.display='none';frontView.style.display='flex';recordControls.style.display='none';pageCorner.style.display='block';leftTurn.style.display='block';setPage(0);hint.textContent='사진을 누르면 원본을 볼 수 있고, 화살표를 누르면 다음 페이지로 넘어갑니다.';bar.style.width='100%';}
     }
     function reset(){
      root.rotation.set(0,0,0);root.scale.setScalar(1);
