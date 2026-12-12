@@ -776,7 +776,7 @@
   background:transparent url("./ar/assets/archive_page_paper.png") center/100% 100% no-repeat;
   filter:drop-shadow(0 16px 35px rgba(0,0,0,.42));
 }
-.archive-record-page{min-height:360px;position:relative}
+.archive-record-page{min-height:360px;position:relative;padding-bottom:34px;box-sizing:border-box}
 .archive-record-photo-frame{width:100%;height:min(38vh,300px);display:flex;align-items:center;justify-content:center;margin:0 auto 16px}
 .archive-record-photo-frame img{max-width:100%;max-height:100%;object-fit:contain;border:5px solid rgba(255,250,236,.88);box-shadow:0 2px 9px #6d512833}
 .archive-record-heading{display:flex;justify-content:space-between;align-items:flex-start;gap:10px;border-bottom:1px solid rgba(108,78,43,.45);padding-bottom:8px}
@@ -790,9 +790,18 @@
 .archive-record-memory-list{max-height:48vh;overflow:auto;font-size:13px;line-height:1.65}
 .archive-record-memory-list .capsule-memory-item{padding:9px 0;border-bottom:1px solid rgba(120,88,50,.25);color:#382918}
 .archive-record-memory-list .capsule-memory-meta{font-size:10px;color:#806c50;margin-top:3px}
-.archive-record-controls{display:flex;align-items:center;justify-content:space-between;margin:12px 0 8px}
-.archive-record-controls button{border:0;background:transparent;color:#654728;font-size:28px;padding:0 12px}
-#archive-record-page-label{font-size:11px;color:#765d3c}
+.archive-record-controls{
+  position:absolute;left:10px;right:10px;bottom:10px;
+  display:flex;align-items:center;justify-content:space-between;
+  margin:0;pointer-events:none;
+}
+.archive-record-controls button{
+  pointer-events:auto;border:0;background:rgba(90,65,36,.10);
+  color:#654728;font-size:17px;line-height:1;
+  width:27px;height:27px;padding:0;border-radius:50%;
+  display:flex;align-items:center;justify-content:center;
+}
+#archive-record-page-label{font-size:0;color:transparent}
 .archive-record-actions{display:flex;gap:8px;justify-content:center;flex-wrap:wrap}
 .archive-record-actions button{border:1px solid #98764c;border-radius:20px;background:rgba(255,248,230,.78);color:#4b351e;padding:9px 13px;font-size:12px;font-weight:600}
 .archive-record-hint{text-align:center;font-size:10px;color:#846c4a;margin-top:8px}
@@ -2798,6 +2807,18 @@ window.addEventListener('DOMContentLoaded',()=>{playProjectIntro();});
             });
         }
 
+        // GPS 좌표가 현재 화면에 표시된 지도 영역 안에 있을 때만 현장 발견을 허용합니다.
+        function isGpsPositionInsideVisibleMap() {
+            if (!map || !Number.isFinite(currentLat) || !Number.isFinite(currentLon)) return false;
+            try {
+                const bounds = map.getBounds();
+                return !!bounds && bounds.contains([currentLon, currentLat]);
+            } catch (error) {
+                console.warn('[GPS/지도 일치 확인]', error);
+                return false;
+            }
+        }
+
         function renderAllMarkers() {
             if (!map || (typeof map.isStyleLoaded === 'function' && !map.isStyleLoaded())) {
                 map.once('load', () => {
@@ -2845,9 +2866,15 @@ window.addEventListener('DOMContentLoaded',()=>{playProjectIntro();});
                         alert('GPS 위치를 확인할 수 없습니다. 위치 권한을 허용하고 다시 시도해주세요.');
                         return;
                     }
+                    if (!isGpsPositionInsideVisibleMap() || !map.getBounds().contains([capLon, capLat])) {
+                        const banner = document.getElementById('guide-banner');
+                        if (banner) banner.innerText = '현재 GPS 위치가 화면에 표시된 지도와 일치할 때 타임캡슐을 발견할 수 있습니다.';
+                        return;
+                    }
                     const distanceToCapsule = getDistanceFromLatLonInMeters(currentLat, currentLon, capLat, capLon);
                     if (distanceToCapsule > 15) {
-                        alert(`이 타임캡슐은 GPS로 15m 이내에 접근해야 클릭할 수 있습니다. 현재 거리: 약 ${Math.round(distanceToCapsule)}m`);
+                        const banner = document.getElementById('guide-banner');
+                        if (banner) banner.innerText = `타임캡슐까지 ${Math.round(distanceToCapsule)}m · 15m 이내로 접근해 주세요.`;
                         return;
                     }
                     activeCapsule = cap;
@@ -3073,8 +3100,12 @@ window.addEventListener('DOMContentLoaded',()=>{playProjectIntro();});
                     let nearestCapsule = null;
                     let minDistance = 999999;
 
+                    const gpsMatchesVisibleMap = isGpsPositionInsideVisibleMap();
+                    const visibleBounds = map.getBounds();
                     capsules.forEach(cap => {
-                        let dist = getDistanceFromLatLonInMeters(currentLat, currentLon, cap.lat, cap.lon);
+                        const capLat = Number(cap.lat), capLon = Number(cap.lon);
+                        if (!gpsMatchesVisibleMap || !visibleBounds.contains([capLon, capLat])) return;
+                        let dist = getDistanceFromLatLonInMeters(currentLat, currentLon, capLat, capLon);
                         if (dist < minDistance) {
                             minDistance = dist;
                             nearestCapsule = cap;
@@ -3083,17 +3114,22 @@ window.addEventListener('DOMContentLoaded',()=>{playProjectIntro();});
 
                     let banner = document.getElementById('guide-banner');
                     if (nearestCapsule) {
-                        let isCollected = album.some(item => item.id === nearestCapsule.id);
+                        let isCollected = isCapsuleCollected(nearestCapsule.id) || album.some(item => item.id === nearestCapsule.id);
                         if (minDistance <= 15 && !isCollected) {
                             banner.innerText = `🎯 [${nearestCapsule.title}] 발견 지점 도달!`;
                             if (!activeCapsule || activeCapsule.id !== nearestCapsule.id) {
                                 activeCapsule = nearestCapsule;
-                                document.getElementById('discovery-modal').style.display = 'block';
+                                const discovery=document.getElementById('discovery-modal');
+                                if(discovery)discovery.style.display = 'block';
                             }
-                        } else if (minDistance <= 100) {
+                        } else {
+                            const discovery=document.getElementById('discovery-modal');
+                            if(discovery && discovery.style.display==='block' && isCollected) discovery.style.display='none';
+                            if (minDistance <= 100) {
                             banner.innerText = `✨ 내 위치에서 타임캡슐(${nearestCapsule.title})까지 ${Math.round(minDistance)}m`;
                         } else {
                             banner.innerText = `내 위치에서 가장 가까운 타임캡슐까지 약 ${Math.round(minDistance)}m`;
+                            }
                         }
                     }
                 },
@@ -4752,6 +4788,13 @@ function closeCapsuleAR(){
   const frame=document.getElementById('capsule-ar-frame');
   if(frame){try{frame.contentWindow?.postMessage({type:'bright-ar-close'},'*');}catch(e){} frame.src='about:blank';}
   const overlay=document.getElementById('capsule-ar-overlay');if(overlay)overlay.style.display='none';
+  // AR 종료 뒤에는 발견 팝업을 재호출하지 않고, 수집 완료 상태의 빛 흔적만 지도에 남깁니다.
+  const discovery=document.getElementById('discovery-modal');
+  if(discovery)discovery.style.display='none';
+  // 개봉 직후 GPS 감시 콜백이 이전 선택 상태로 팝업을 다시 띄우지 않도록 초기화합니다.
+  activeCapsule=null;
+  if(typeof renderAllMarkers==='function')renderAllMarkers();
+  if(typeof updateProjectProgressUI==='function')updateProjectProgressUI();
 }
 function openCapsuleFromAR(){closeCapsuleAR();startMission();}
 
