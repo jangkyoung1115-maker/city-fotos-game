@@ -360,11 +360,11 @@ function getGuestbookEntries(){try{return JSON.parse(localStorage.getItem('brigh
      return true;
     }
     function renderGuestbookEntries(){ /* 기록은 종이 위에 직접 표시합니다. */ }
-    function setPage(n){currentPage=Math.max(0,Math.min(guestbookMaxPage(),n));if(currentPage===0)archiveMat.map=archiveTexture;else archiveMat.map=makePageTexture(currentPage);archiveMat.needsUpdate=true;pageLabel.textContent='';guestbookPanel.style.display='none';guestbookForm.style.display='none';hint.textContent=currentPage===0?'표지의 사진을 누르면 사진만 따로 볼 수 있습니다.':currentPage===1?'사진에 담긴 장소의 이야기를 확인하는 페이지입니다.':'기록지의 빈 곳을 누르면 새로운 기억을 남길 수 있습니다.';}
+    function setPage(n){currentPage=Math.max(0,Math.min(guestbookMaxPage(),n));if(currentPage===0)archiveMat.map=archiveTexture;else archiveMat.map=makePageTexture(currentPage);archiveMat.needsUpdate=true;pageLabel.textContent='';guestbookPanel.style.display='none';guestbookForm.style.display='none';}
     function showPhoto(){
      if(!capsulePhotoUrl){hint.textContent='이 기록지에는 사진 URL이 등록되어 있지 않습니다.';return;}
      largePhoto.onerror=()=>{hint.textContent='원본 사진을 열지 못했습니다. 사진 URL의 공개 접근 권한을 확인해 주세요.';};
-     largePhoto.onload=()=>{hint.textContent='등록된 원본 사진입니다.';};
+     largePhoto.onload=null;
      largePhoto.crossOrigin='anonymous';largePhoto.removeAttribute('src');largePhoto.src=capsulePhotoUrl;
      
      resetPhotoOverlay();photoOnly=true;archiveGroup.visible=false;pageCorner.style.display='none';leftTurn.style.display='none';recordControls.style.display='none';frontView.style.display='none';guestbookPanel.style.display='none';photoModal.style.display='flex';
@@ -534,7 +534,7 @@ function getGuestbookEntries(){try{return JSON.parse(localStorage.getItem('brigh
      if(opening||opened||panels.length===0)return;
      // URL 사진과 기록지 텍스처가 준비된 뒤에만 개봉 연출을 시작합니다.
      opening=true;
-     hint.textContent='등록된 사진과 기록지를 불러오는 중입니다…';
+     
      const photoReady=await archiveSheetReady;
      if(!photoReady){
       opening=false;
@@ -551,7 +551,7 @@ function getGuestbookEntries(){try{return JSON.parse(localStorage.getItem('brigh
      archiveGroup.quaternion.copy(photoStartQuat);
      archiveGroup.scale.setScalar(.78);
      recordFlight=null;
-     hint.textContent='빛이 캡슐의 표면을 따라 흐릅니다…';vibrate(45)
+     vibrate(45)
     }
     function updateOpening(t){
      const elapsed=t-openStart;bar.style.width=Math.min(100,elapsed/3.75*100)+'%';
@@ -583,10 +583,10 @@ function getGuestbookEntries(){try{return JSON.parse(localStorage.getItem('brigh
       archiveGroup.quaternion.copy(photoStartQuat).slerp(pose.quaternion,q);
       archiveGroup.scale.setScalar(THREE.MathUtils.lerp(.78,pose.scale,q));
      }
-     if(elapsed<1.2)hint.textContent='수정 면이 빛을 흩뿌리며 떨어져 나갑니다…';
-     else if(elapsed<2.25)hint.textContent='수정이 빛의 입자로 사라지고, 기록지가 모습을 드러냅니다…';
-     else if(elapsed<3.6)hint.textContent='기록지가 방향을 돌려 천천히 다가옵니다…';
-     if(elapsed>=3.75){if(!window.__brightArchiveReady){hint.textContent='등록된 사진을 불러오는 중입니다…';return;}const pose=getFrontRecordPose();archiveGroup.position.copy(pose.position);archiveGroup.quaternion.copy(pose.quaternion);archiveGroup.scale.setScalar(pose.scale);homePose={position:pose.position.clone(),quaternion:pose.quaternion.clone(),scale:pose.scale};opened=true;opening=false;restart.style.display='none';frontView.style.display='flex';recordControls.style.display='none';pageCorner.style.display='block';leftTurn.style.display='block';setPage(0);hint.textContent='사진을 누르면 사진만 크게 볼 수 있습니다. 기록지는 손가락으로 이동·확대할 수 있습니다.';bar.style.width='100%';}
+     if(elapsed<1.2)
+     else if(elapsed<2.25)
+     else if(elapsed<3.6)
+     if(elapsed>=3.75){if(!window.__brightArchiveReady){return;}const pose=getFrontRecordPose();archiveGroup.position.copy(pose.position);archiveGroup.quaternion.copy(pose.quaternion);archiveGroup.scale.setScalar(pose.scale);homePose={position:pose.position.clone(),quaternion:pose.quaternion.clone(),scale:pose.scale};opened=true;opening=false;restart.style.display='none';frontView.style.display='flex';recordControls.style.display='none';pageCorner.style.display='block';leftTurn.style.display='block';setPage(0);bar.style.width='100%';}
     }
     function reset(){
      root.rotation.set(0,0,0);root.scale.setScalar(1);
@@ -607,7 +607,7 @@ function getGuestbookEntries(){try{return JSON.parse(localStorage.getItem('brigh
      activePointers.clear();gestureBase=null;photoTapCandidate=false;photoTapStart=null;
      const pose=getFrontRecordPose();
      frontAlign={from:archiveGroup.quaternion.clone(),to:pose.quaternion.clone(),fromPos:archiveGroup.position.clone(),toPos:pose.position.clone(),fromScale:archiveGroup.scale.x,toScale:pose.scale,start:performance.now(),duration:650};
-     hint.textContent='기록지를 정면 표지로 정렬합니다…';
+     
     }
     frontView.addEventListener('pointerdown',e=>{e.stopPropagation();});
     frontView.addEventListener('click',e=>{e.preventDefault();e.stopPropagation();alignRecordToCover();});
@@ -768,7 +768,7 @@ function getGuestbookEntries(){try{return JSON.parse(localStorage.getItem('brigh
      pageCorner.style.top=`${Math.max(3,Math.min(innerHeight-32,yr-18))}px`;
      pageCorner.style.display=currentPage<guestbookMaxPage()?'flex':'none';leftTurn.style.display=currentPage>0?'flex':'none';pageCorner.style.pointerEvents='auto';leftTurn.style.pointerEvents='auto';leftTurn.style.left=`${Math.max(3,Math.min(innerWidth-27,xl+5))}px`;leftTurn.style.top=`${Math.max(3,Math.min(innerHeight-32,yl-18))}px`;
     }
-    function animate(){requestAnimationFrame(animate);const t=clock.getElapsedTime();if(!opening&&!opened)root.rotation.y+=.0025;if(opening)updateOpening(t);if(pageTurning)updatePageTurn();updatePageCornerPosition();if(frontAlign){const q=Math.min(1,(performance.now()-frontAlign.start)/frontAlign.duration);const eased=q*q*(3-2*q);archiveGroup.quaternion.copy(frontAlign.from).slerp(frontAlign.to,eased);archiveGroup.position.lerpVectors(frontAlign.fromPos,frontAlign.toPos,eased);archiveGroup.scale.setScalar(THREE.MathUtils.lerp(frontAlign.fromScale,frontAlign.toScale,eased));if(q>=1){archiveGroup.quaternion.copy(frontAlign.to);archiveGroup.position.copy(frontAlign.toPos);archiveGroup.scale.setScalar(frontAlign.toScale);frontAlign=null;hint.textContent='표지로 돌아왔습니다. 기록지를 원하는 위치와 크기로 조정할 수 있습니다.';}}renderer.render(scene,camera)}
+    function animate(){requestAnimationFrame(animate);const t=clock.getElapsedTime();if(!opening&&!opened)root.rotation.y+=.0025;if(opening)updateOpening(t);if(pageTurning)updatePageTurn();updatePageCornerPosition();if(frontAlign){const q=Math.min(1,(performance.now()-frontAlign.start)/frontAlign.duration);const eased=q*q*(3-2*q);archiveGroup.quaternion.copy(frontAlign.from).slerp(frontAlign.to,eased);archiveGroup.position.lerpVectors(frontAlign.fromPos,frontAlign.toPos,eased);archiveGroup.scale.setScalar(THREE.MathUtils.lerp(frontAlign.fromScale,frontAlign.toScale,eased));if(q>=1){archiveGroup.quaternion.copy(frontAlign.to);archiveGroup.position.copy(frontAlign.toPos);archiveGroup.scale.setScalar(frontAlign.toScale);frontAlign=null;}}renderer.render(scene,camera)}
     animate();
     addEventListener('resize',()=>{camera.aspect=innerWidth/innerHeight;camera.updateProjectionMatrix();renderer.setSize(innerWidth,innerHeight)});
 </script></body></html>
