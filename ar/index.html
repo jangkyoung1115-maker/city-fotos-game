@@ -345,7 +345,11 @@ function getGuestbookEntries(){try{return JSON.parse(localStorage.getItem('brigh
     function renderGuestbookEntries(){ /* 기록은 종이 위에 직접 표시합니다. */ }
     function setPage(n){currentPage=Math.max(0,Math.min(guestbookMaxPage(),n));if(currentPage===0)archiveMat.map=archiveTexture;else archiveMat.map=makePageTexture(currentPage);archiveMat.needsUpdate=true;pageLabel.textContent='';guestbookPanel.style.display='none';guestbookForm.style.display='none';hint.textContent=currentPage===0?'표지의 사진을 누르면 사진만 따로 볼 수 있습니다.':currentPage===1?'사진에 담긴 장소의 이야기를 확인하는 페이지입니다.':'기록지의 빈 곳을 누르면 새로운 기억을 남길 수 있습니다.';}
     function showPhoto(){
-     largePhoto.crossOrigin='anonymous';largePhoto.src=capsulePhotoUrl;const dl=document.querySelector('#downloadPhoto');dl.href=capsulePhotoUrl;dl.download=(selectedCapsuleTitle||'gwangmyeong_archive_photo')+'.jpg';
+     if(!capsulePhotoUrl){hint.textContent='이 기록지에는 사진 URL이 등록되어 있지 않습니다.';return;}
+     largePhoto.onerror=()=>{hint.textContent='원본 사진을 열지 못했습니다. 사진 URL의 공개 접근 권한을 확인해 주세요.';};
+     largePhoto.onload=()=>{hint.textContent='등록된 원본 사진입니다.';};
+     largePhoto.removeAttribute('src');largePhoto.src=capsulePhotoUrl;
+     const dl=document.querySelector('#downloadPhoto');dl.href=capsulePhotoUrl;dl.download=(selectedCapsuleTitle||'gwangmyeong_archive_photo')+'.jpg';
      photoOnly=true;archiveGroup.visible=false;pageCorner.style.display='none';leftTurn.style.display='none';recordControls.style.display='none';frontView.style.display='none';guestbookPanel.style.display='none';photoModal.style.display='flex';
     }
     function closePhoto(){photoOnly=false;photoModal.style.display='none';archiveGroup.visible=true;recordControls.style.display='none';frontView.style.display='flex';guestbookPanel.style.display='none';updatePageCornerPosition();}
@@ -410,9 +414,20 @@ function getGuestbookEntries(){try{return JSON.parse(localStorage.getItem('brigh
     },undefined,e=>{loading.textContent='3D 모델 또는 라이브러리 연결에 실패했습니다. 인터넷 연결과 GLB 파일 위치를 확인해 주세요.';console.error(e)});
     const ease=t=>{t=Math.max(0,Math.min(1,t));return t*t*(3-2*t)};
     function vibrate(ms=35){if(navigator.vibrate)navigator.vibrate(ms)}
-    function startOpening(){
+    async function startOpening(){
      if(opening||opened||panels.length===0)return;
-     opening=true;openStart=clock.elapsedTime;
+     // URL 사진과 기록지 텍스처가 준비된 뒤에만 개봉 연출을 시작합니다.
+     opening=true;
+     hint.textContent='등록된 사진과 기록지를 불러오는 중입니다…';
+     const photoReady=await archiveSheetReady;
+     if(!photoReady){
+      opening=false;
+      hint.textContent='사진을 불러오지 못했습니다. 관리자 사진 URL과 이미지 서버의 공개 접근/CORS 설정을 확인해 주세요.';
+      console.error('[AR Archive] 사진 로딩 실패', {photoUrl:capsulePhotoUrl});
+      return;
+     }
+     archiveTexture.needsUpdate=true;
+     openStart=clock.elapsedTime;
      root.updateWorldMatrix(true,false);
      photoStart.copy(root.getWorldPosition(new THREE.Vector3()));
      photoStartQuat.copy(root.quaternion).multiply(photoTilt);
