@@ -421,16 +421,29 @@ function getGuestbookEntries(){try{return JSON.parse(localStorage.getItem('brigh
       try{
         const response=await fetch(capsulePhotoUrl,{mode:'cors',credentials:'omit',cache:'no-store'});
         if(!response.ok)throw new Error('HTTP '+response.status);
-        const blob=await response.blob();
-        if(!blob.type.startsWith('image/'))throw new Error('not-image');
-        const objectUrl=URL.createObjectURL(blob);
+        const sourceBlob=await response.blob();
+        // 서버가 image/jpeg 대신 application/octet-stream 등으로 보내도
+        // 브라우저에서 실제 이미지로 디코딩한 뒤 표준 PNG로 다시 인코딩합니다.
+        const bitmap=await createImageBitmap(sourceBlob);
+        const canvas=document.createElement('canvas');
+        canvas.width=bitmap.width;canvas.height=bitmap.height;
+        const ctx=canvas.getContext('2d');
+        ctx.drawImage(bitmap,0,0);
+        bitmap.close?.();
+        const pngBlob=await new Promise((resolve,reject)=>{
+          canvas.toBlob(b=>b?resolve(b):reject(new Error('png-encode-failed')),'image/png');
+        });
+        if(!pngBlob||pngBlob.size<100)throw new Error('empty-png');
+        const objectUrl=URL.createObjectURL(pngBlob);
         const a=document.createElement('a');
-        const ext=(blob.type.split('/')[1]||'jpg').replace('jpeg','jpg');
+        const safeTitle=(selectedCapsuleTitle||'gwangmyeong_archive_photo')
+          .replace(/[\\/:*?"<>|]/g,'_').slice(0,60);
         a.href=objectUrl;
-        a.download=(selectedCapsuleTitle||'gwangmyeong_archive_photo')+'.'+ext;
+        a.download=safeTitle+'.png';
+        a.setAttribute('type','image/png');
         document.body.appendChild(a);a.click();a.remove();
-        setTimeout(()=>URL.revokeObjectURL(objectUrl),30000);
-        hint.textContent='사진 저장을 요청했습니다. 휴대전화 다운로드 폴더를 확인해 주세요.';
+        setTimeout(()=>URL.revokeObjectURL(objectUrl),60000);
+        hint.textContent='PNG 사진 저장을 요청했습니다. 휴대전화 다운로드 폴더를 확인해 주세요.';
       }catch(err){
         console.warn('원본 사진 저장 실패',err);
         hint.textContent='이미지 서버가 직접 다운로드를 허용하지 않습니다. 사진 URL 서버의 CORS/다운로드 정책을 확인해야 합니다.';
