@@ -8,7 +8,7 @@
         #stage{position:absolute;inset:0}canvas{display:block}
         #top{position:absolute;top:16px;left:16px;right:16px;display:flex;justify-content:space-between;align-items:center;pointer-events:none}
         #title{font-size:14px;letter-spacing:.08em;color:#cfe8ff;text-shadow:0 0 12px #299dff}
-        #hint{position:absolute;bottom:24px;left:16px;right:16px;text-align:center;font-size:14px;color:#d8e8ff;text-shadow:0 1px 8px #000;pointer-events:none}
+        #hint{position:absolute;bottom:24px;left:12px;right:12px;text-align:center;font-size:clamp(10px,3.1vw,14px);line-height:1.25;white-space:nowrap;color:#d8e8ff;text-shadow:0 1px 8px #000;pointer-events:none}
         #progress{position:absolute;bottom:66px;left:15%;width:70%;height:3px;background:#20304c;border-radius:5px;overflow:hidden}
         #bar{height:100%;width:0;background:linear-gradient(90deg,#38d9ff,#8c6bff,#f3aaff);box-shadow:0 0 12px #62caff}
         #restart{display:none;position:absolute;bottom:105px;left:50%;transform:translateX(-50%);border:1px solid #83dfff;background:#102544cc;color:#eafaff;border-radius:24px;padding:10px 20px}
@@ -360,7 +360,7 @@ function getGuestbookEntries(){try{return JSON.parse(localStorage.getItem('brigh
      return true;
     }
     function renderGuestbookEntries(){ /* 기록은 종이 위에 직접 표시합니다. */ }
-    function setPage(n){currentPage=Math.max(0,Math.min(guestbookMaxPage(),n));if(currentPage===0)archiveMat.map=archiveTexture;else archiveMat.map=makePageTexture(currentPage);archiveMat.needsUpdate=true;pageLabel.textContent='';guestbookPanel.style.display='none';guestbookForm.style.display='none';hint.textContent='';}
+    function setPage(n){currentPage=Math.max(0,Math.min(guestbookMaxPage(),n));if(currentPage===0)archiveMat.map=archiveTexture;else archiveMat.map=makePageTexture(currentPage);archiveMat.needsUpdate=true;pageLabel.textContent='';guestbookPanel.style.display='none';guestbookForm.style.display='none';hint.textContent=currentPage>=2?'빈 곳을 눌러 기억을 남기고, 글을 눌러 답글을 달아보세요.':'';}
     function showPhoto(){
      if(!capsulePhotoUrl){hint.textContent='이 기록지에는 사진 URL이 등록되어 있지 않습니다.';return;}
      largePhoto.onerror=()=>{hint.textContent='원본 사진을 열지 못했습니다. 사진 URL의 공개 접근 권한을 확인해 주세요.';};
@@ -586,7 +586,7 @@ function getGuestbookEntries(){try{return JSON.parse(localStorage.getItem('brigh
      if(elapsed<1.2)hint.textContent='';
      else if(elapsed<2.25)hint.textContent='';
      else if(elapsed<3.6)hint.textContent='';
-     if(elapsed>=3.75){if(!window.__brightArchiveReady){hint.textContent='';return;}const pose=getFrontRecordPose();archiveGroup.position.copy(pose.position);archiveGroup.quaternion.copy(pose.quaternion);archiveGroup.scale.setScalar(pose.scale);homePose={position:pose.position.clone(),quaternion:pose.quaternion.clone(),scale:pose.scale};opened=true;opening=false;restart.style.display='none';frontView.style.display='flex';recordControls.style.display='none';pageCorner.style.display='block';leftTurn.style.display='block';setPage(0);hint.textContent='사진을 누르면 원본을 볼 수 있고, 화살표를 누르면 다음 페이지로 넘어갑니다.';bar.style.width='100%';}
+     if(elapsed>=3.75){if(!window.__brightArchiveReady){hint.textContent='';return;}const pose=getFrontRecordPose();archiveGroup.position.copy(pose.position);archiveGroup.quaternion.copy(pose.quaternion);archiveGroup.scale.setScalar(pose.scale);homePose={position:pose.position.clone(),quaternion:pose.quaternion.clone(),scale:pose.scale};opened=true;opening=false;restart.style.display='none';frontView.style.display='flex';recordControls.style.display='none';pageCorner.style.display='block';leftTurn.style.display='block';setPage(0);hint.textContent='사진은 눌러서 원본을, 화살표로 다음 기록을 확인하세요.';bar.style.width='100%';}
     }
     function reset(){
      root.rotation.set(0,0,0);root.scale.setScalar(1);
