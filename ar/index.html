@@ -128,6 +128,13 @@
     const cameraFeed=document.querySelector('#cameraFeed');
     const arParams=new URLSearchParams(location.search);
     const selectedCapsuleTitle=arParams.get('title');
+    const capsuleMeta={
+      title:selectedCapsuleTitle||'광명의 기억',
+      photo:arParams.get('photo')||'./assets/archive_photo_original.jpg',
+      year:arParams.get('year')||'1978년',
+      region:arParams.get('region')||'경기도 광명시',
+      desc:arParams.get('desc')||'이 장소에 담긴 오래된 풍경과 사람들의 이야기를 기록합니다.'
+    };
     if(selectedCapsuleTitle)document.querySelector('#title').textContent=selectedCapsuleTitle;
     let arCameraStream=null;
     addEventListener('message',e=>{if(e.data?.type==='bright-ar-close'){if(arCameraStream){arCameraStream.getTracks().forEach(t=>t.stop());arCameraStream=null;}cameraFeed.srcObject=null;}});
@@ -151,8 +158,59 @@
     const streams=[];
     const dirs=[new THREE.Vector3(-.85,-.72,.18),new THREE.Vector3(.82,-.8,-.12),new THREE.Vector3(-.55,.72,.12),new THREE.Vector3(.62,.68,-.15)];
     const archiveGroup=new THREE.Group();scene.add(archiveGroup);
-    const archiveTexture=new THREE.TextureLoader().load('./assets/archive_record_sample.png');
+    // 공통 기록지 배경 위에 타임캡슐별 사진과 문구를 합성합니다.
+    const archiveCanvas=document.createElement('canvas');
+    archiveCanvas.width=1413; archiveCanvas.height=1042;
+    const archiveCtx=archiveCanvas.getContext('2d');
+    const archiveTexture=new THREE.CanvasTexture(archiveCanvas);
     archiveTexture.colorSpace=THREE.SRGBColorSpace;
+    const paperImage=new Image(); paperImage.src='./assets/archive_page_paper.png';
+    const recordPhoto=new Image(); recordPhoto.crossOrigin='anonymous'; recordPhoto.src=capsuleMeta.photo;
+    // 방명록과 동일한 서체 계열·굵기를 사용하고, 기록지에서는 더 크고 진하게 표시합니다.
+    const RECORD_FONT_FAMILY='Georgia, \"Noto Serif KR\", serif';
+    function drawRecordText(ctx,text,x,y,maxWidth,lineHeight,font){
+      ctx.save();
+      ctx.font=font;
+      ctx.fillStyle='#160900';
+      ctx.textBaseline='alphabetic';
+      ctx.shadowColor='rgba(255,244,220,.28)';
+      ctx.shadowBlur=0;ctx.shadowOffsetX=0;ctx.shadowOffsetY=.8;
+      const chars=Array.from(String(text||''));
+      let line='', yy=y;
+      for(const ch of chars){
+        const test=line+ch;
+        if(line && ctx.measureText(test).width>maxWidth){ctx.fillText(line,x,yy);line=ch;yy+=lineHeight;}
+        else line=test;
+      }
+      if(line)ctx.fillText(line,x,yy);
+      ctx.restore();
+    }
+    function renderArchiveCover(){
+      const c=archiveCanvas,ctx=archiveCtx;
+      ctx.clearRect(0,0,c.width,c.height);
+      if(paperImage.complete&&paperImage.naturalWidth)ctx.drawImage(paperImage,0,0,c.width,c.height);
+      else {ctx.fillStyle='#d9bd8d';ctx.fillRect(0,0,c.width,c.height);}
+      // photo window positioned to match the existing archival record composition
+      const px=205,py=82,pw=1000,ph=475;
+      ctx.save();ctx.shadowColor='rgba(45,25,10,.35)';ctx.shadowBlur=12;ctx.fillStyle='#e9dfc9';ctx.fillRect(px-12,py-12,pw+24,ph+24);ctx.restore();
+      if(recordPhoto.complete&&recordPhoto.naturalWidth){
+        const scale=Math.max(pw/recordPhoto.width,ph/recordPhoto.height);
+        const sw=pw/scale,sh=ph/scale,sx=(recordPhoto.width-sw)/2,sy=(recordPhoto.height-sh)/2;
+        ctx.drawImage(recordPhoto,sx,sy,sw,sh,px,py,pw,ph);
+      } else {
+        ctx.fillStyle='#766b5d';ctx.fillRect(px,py,pw,ph);
+        ctx.fillStyle='#f3e8d4';ctx.font='30px Georgia,serif';ctx.fillText('ARCHIVE PHOTOGRAPH',px+30,py+ph/2);
+      }
+      ctx.strokeStyle='rgba(77,54,34,.45)';ctx.lineWidth=5;ctx.strokeRect(px,py,pw,ph);
+      drawRecordText(ctx,capsuleMeta.title,210,665,560,70,'700 64px Georgia, "Noto Serif KR", serif');
+      ctx.strokeStyle='#78301b';ctx.lineWidth=3;ctx.beginPath();ctx.moveTo(210,700);ctx.lineTo(750,690);ctx.stroke();
+      ctx.fillStyle='#542516';ctx.font='700 46px Georgia, "Noto Serif KR", serif';ctx.fillText(capsuleMeta.year,820,660);
+      ctx.fillStyle='#25170f';ctx.font='700 36px Georgia, "Noto Serif KR", serif';ctx.fillText(capsuleMeta.region,820,710);
+      drawRecordText(ctx,capsuleMeta.desc,235,790,1040,56,'700 40px Georgia, "Noto Serif KR", serif');
+      archiveTexture.needsUpdate=true;
+    }
+    Promise.all([new Promise(resolve=>{paperImage.onload=resolve;paperImage.onerror=resolve;}),new Promise(resolve=>{recordPhoto.onload=resolve;recordPhoto.onerror=resolve;})]).then(renderArchiveCover);
+
     const archiveMat=new THREE.MeshBasicMaterial({map:archiveTexture,transparent:true,opacity:0,side:THREE.DoubleSide,depthWrite:false});
     // One landscape archival sheet: photograph, paper, and handwritten record are a single object.
     const archiveCard=new THREE.Mesh(new THREE.PlaneGeometry(1.46,1.113),archiveMat);archiveCard.position.set(0,0,.78);archiveGroup.add(archiveCard);
@@ -281,7 +339,7 @@ function getGuestbookEntries(){try{return JSON.parse(localStorage.getItem('brigh
     function renderGuestbookEntries(){ /* 기록은 종이 위에 직접 표시합니다. */ }
     function setPage(n){currentPage=Math.max(0,Math.min(guestbookMaxPage(),n));if(currentPage===0)archiveMat.map=archiveTexture;else archiveMat.map=makePageTexture(currentPage);archiveMat.needsUpdate=true;pageLabel.textContent='';guestbookPanel.style.display='none';guestbookForm.style.display='none';hint.textContent=currentPage===0?'표지의 사진을 누르면 사진만 따로 볼 수 있습니다.':currentPage===1?'사진에 담긴 장소의 이야기를 확인하는 페이지입니다.':'기록지의 빈 곳을 누르면 새로운 기억을 남길 수 있습니다.';}
     function showPhoto(){
-     largePhoto.src='./assets/archive_photo_original.jpg';const dl=document.querySelector('#downloadPhoto');dl.href='./assets/archive_photo_original.jpg';dl.download='gwangmyeong_archive_photo.jpg';
+     largePhoto.src=capsuleMeta.photo;const dl=document.querySelector('#downloadPhoto');dl.href=capsuleMeta.photo;dl.download='gwangmyeong_archive_photo.jpg';
      photoOnly=true;archiveGroup.visible=false;pageCorner.style.display='none';leftTurn.style.display='none';recordControls.style.display='none';frontView.style.display='none';guestbookPanel.style.display='none';photoModal.style.display='flex';
     }
     function closePhoto(){photoOnly=false;photoModal.style.display='none';archiveGroup.visible=true;recordControls.style.display='none';frontView.style.display='flex';guestbookPanel.style.display='none';updatePageCornerPosition();}

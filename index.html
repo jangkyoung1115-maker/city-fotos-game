@@ -1550,11 +1550,14 @@ html body #project-intro .mobile-title-copy p{
         </select>
         <input type="text" id="admin-photo-year" class="form-input" placeholder="사진 연도 (예: 1980년대, 선택사항)">
 
-        <div style="background: #fdfdfd; padding: 6px; border-radius: 8px; margin: 4px 0; border: 1px solid #ddd; text-align: left;">
-            <label style="font-size: 11px; font-weight: bold; color: #333;">📸 사진 선택 (폰 갤러리)</label>
-            <input type="file" id="admin-file" accept="image/*" class="form-input" style="margin-top: 2px; font-size: 11px; padding: 4px;">
-            <div style="font-size: 10px; color: #666; margin: 2px 0; text-align: center;">--- 또는 이미지 URL (추천) ---</div>
-            <input type="text" id="admin-url" class="form-input" placeholder="https:// 이미지 주소 입력" style="margin-bottom: 2px; padding: 6px;">
+        <div style="background:#fdfdfd;padding:8px;border-radius:8px;margin:4px 0;border:1px solid #ddd;text-align:left;">
+            <label for="admin-file" style="font-size:12px;font-weight:bold;color:#333;">📸 사진 파일 직접 등록</label>
+            <input type="file" id="admin-file" accept="image/*" class="form-input" style="margin-top:5px;margin-bottom:5px;padding:6px;">
+            <div style="font-size:10px;color:#666;margin:2px 0 6px;line-height:1.5;">컴퓨터나 휴대전화에서 사진을 선택해 등록할 수 있습니다. 등록 시 이미지가 자동으로 축소·압축됩니다.</div>
+            <div style="font-size:10px;color:#666;margin:4px 0;text-align:center;">— 또는 URL 등록 (저장 용량 절약) —</div>
+            <label for="admin-url" style="font-size:12px;font-weight:bold;color:#333;">사진 URL</label>
+            <input type="url" id="admin-url" class="form-input" placeholder="https:// 이미지 주소 입력" style="margin-top:5px;margin-bottom:2px;padding:8px;">
+            <div style="font-size:10px;color:#666;margin-top:4px;line-height:1.5;">두 방식 중 하나만 입력하면 됩니다. URL은 로그인 없이 열 수 있는 공개 이미지 주소여야 합니다.</div>
         </div>
 
         <input type="text" id="admin-desc" class="form-input" placeholder="상세 설명">
@@ -3558,59 +3561,68 @@ window.addEventListener('DOMContentLoaded',()=>{playProjectIntro();});
         }
 
         function processAndSaveCapsule() {
-            let editId = document.getElementById('edit-capsule-id').value;
-            let title = document.getElementById('admin-title').value.trim();
-            let region = document.getElementById('admin-region').value.trim() || "광명동";
-            let capsuleType = document.getElementById('admin-capsule-type').value || "modern";
-            let capsuleLevel = document.getElementById('admin-capsule-level').value === 'lv2' ? 'lv2' : 'lv1';
-            let photoYear = document.getElementById('admin-photo-year').value.trim();
-            let desc = document.getElementById('admin-desc').value.trim();
-            let urlInput = document.getElementById('admin-url').value.trim();
-            let fileInput = document.getElementById('admin-file');
+            const editId = document.getElementById('edit-capsule-id').value;
+            const title = document.getElementById('admin-title').value.trim();
+            const region = document.getElementById('admin-region').value.trim() || '광명동';
+            const capsuleType = document.getElementById('admin-capsule-type').value || 'modern';
+            const capsuleLevel = document.getElementById('admin-capsule-level').value === 'lv2' ? 'lv2' : 'lv1';
+            const photoYear = document.getElementById('admin-photo-year').value.trim();
+            const desc = document.getElementById('admin-desc').value.trim();
+            const urlInput = document.getElementById('admin-url').value.trim();
+            const fileInput = document.getElementById('admin-file');
+            const selectedFile = fileInput.files && fileInput.files[0];
 
-            if (!title) {
-                alert("타임캡슐 제목을 입력해주세요!");
+            if (!title) { alert('타임캡슐 제목을 입력해주세요!'); return; }
+            if (!selectedFile && !urlInput) {
+                alert('사진 파일을 선택하거나 이미지 URL을 입력해주세요!');
                 return;
             }
+            if (!selectedFile && urlInput) {
+                try {
+                    const parsed = new URL(urlInput);
+                    if (!['http:', 'https:'].includes(parsed.protocol)) throw new Error('invalid protocol');
+                } catch (e) {
+                    alert('http:// 또는 https:// 로 시작하는 올바른 이미지 URL을 입력해주세요.');
+                    return;
+                }
+            }
             if (pickedLat === null || pickedLon === null) {
-                let center = map.getCenter();
-                pickedLat = center.lat;
-                pickedLon = center.lng;
+                const center = map.getCenter(); pickedLat = center.lat; pickedLon = center.lng;
             }
 
-            if (fileInput.files && fileInput.files[0]) {
-                let file = fileInput.files[0];
-                let reader = new FileReader();
-
+            // 파일과 URL을 모두 입력한 경우에는 직접 선택한 파일을 우선 사용합니다.
+            if (selectedFile) {
+                if (!selectedFile.type || !selectedFile.type.startsWith('image/')) {
+                    alert('이미지 파일만 등록할 수 있습니다.');
+                    return;
+                }
+                const reader = new FileReader();
                 reader.onload = function(e) {
-                    let img = new Image();
-                    img.src = e.target.result;
+                    const img = new Image();
                     img.onload = function() {
-                        let canvas = document.createElement('canvas');
-                        let max_size = 300;
+                        const canvas = document.createElement('canvas');
+                        const maxSize = 900;
                         let width = img.width;
                         let height = img.height;
-
-                        if (width > height) {
-                            if (width > max_size) { height *= max_size / width; width = max_size; }
-                        } else {
-                            if (height > max_size) { width *= max_size / height; height = max_size; }
+                        if (width > height && width > maxSize) {
+                            height = Math.round(height * maxSize / width); width = maxSize;
+                        } else if (height >= width && height > maxSize) {
+                            width = Math.round(width * maxSize / height); height = maxSize;
                         }
-
-                        canvas.width = width;
-                        canvas.height = height;
-                        let ctx = canvas.getContext('2d');
-                        ctx.drawImage(img, 0, 0, width, height);
-
-                        let compressedDataUrl = canvas.toDataURL('image/jpeg', 0.6);
+                        canvas.width = Math.max(1, Math.round(width));
+                        canvas.height = Math.max(1, Math.round(height));
+                        const ctx = canvas.getContext('2d');
+                        ctx.drawImage(img, 0, 0, canvas.width, canvas.height);
+                        const compressedDataUrl = canvas.toDataURL('image/jpeg', 0.72);
                         saveCapsuleData(editId, title, region, desc, compressedDataUrl, pickedLat, pickedLon, capsuleType, photoYear, capsuleLevel);
                     };
+                    img.onerror = function() { alert('선택한 이미지를 읽을 수 없습니다. 다른 이미지 파일을 선택해 주세요.'); };
+                    img.src = e.target.result;
                 };
-                reader.readAsDataURL(file);
-            } else if (urlInput) {
-                saveCapsuleData(editId, title, region, desc, urlInput, pickedLat, pickedLon, capsuleType, photoYear, capsuleLevel);
+                reader.onerror = function() { alert('이미지 파일을 읽는 중 오류가 발생했습니다.'); };
+                reader.readAsDataURL(selectedFile);
             } else {
-                alert("사진 파일을 선택하거나 이미지 URL을 입력해주세요!");
+                saveCapsuleData(editId, title, region, desc, urlInput, pickedLat, pickedLon, capsuleType, photoYear, capsuleLevel);
             }
         }
 
@@ -4578,7 +4590,15 @@ async function openCapsuleAR(){
   if(!overlay||!frame){alert('3D AR 화면을 불러올 수 없습니다.');return;}
   // Android Studio에서 완성·시연한 Three.js AR 화면을 별도 프레임으로 실행합니다.
   const title=encodeURIComponent(activeCapsule.title||'타임캡슐');
-  frame.src='./ar/index.html?title='+title+'&capsuleId='+encodeURIComponent(activeCapsule.id||'');
+  const arQuery=new URLSearchParams({
+    title:activeCapsule.title||'타임캡슐',
+    capsuleId:activeCapsule.id||'',
+    photo:activeCapsule.url||'',
+    year:activeCapsule.photoYear||'',
+    region:activeCapsule.region||'',
+    desc:activeCapsule.desc||''
+  });
+  frame.src='./ar/index.html?'+arQuery.toString();
   overlay.style.display='block';
 }
 function closeCapsuleAR(){
@@ -4837,89 +4857,4 @@ window.addEventListener('DOMContentLoaded',()=>{
  $('bright-auth-logout').addEventListener('click',async()=>{try{await auth.signOut();status('로그아웃되었습니다.');}catch(e){status(friendlyError(e));}});
  account.addEventListener('click',open);$('bright-auth-close').addEventListener('click',close);overlay.addEventListener('click',e=>{if(e.target===overlay)close();});
  let filmProgressSaveTimer=null;
- function localFilmCount(){return Math.max(0,parseInt(localStorage.getItem('gwangmyeong_fragments')||String(window.userFragments||0),10)||0);}
- function applyFilmCount(value){
-  const count=Math.max(0,parseInt(value,10)||0);
-  // 기존 게임 화면과 저장 키를 그대로 사용합니다.
-  try{userFragments=count;}catch(e){}
-  localStorage.setItem('gwangmyeong_fragments',String(count));
-  localStorage.setItem('bright_film_progress_owner_uid',auth.currentUser.uid);
-  if(typeof updateResourceDisplay==='function')updateResourceDisplay();
- }
- async function loadFilmProgressForUser(user){
-  const ref=store.collection('users').doc(user.uid).collection('progress').doc('film');
-  const owner=localStorage.getItem('bright_film_progress_owner_uid');
-  const snap=await ref.get();
-  if(snap.exists){
-   const data=snap.data()||{};applyFilmCount(data.fragments||0);
-   console.info('[Bright Progress] 계정 필름 수량을 불러왔습니다.');
-  }else{
-   // 최초 로그인인 경우에만 기존 기기 기록을 한 번 계정으로 이전합니다.
-   const initialCount=(!owner||owner===user.uid)?localFilmCount():0;
-   applyFilmCount(initialCount);
-   await ref.set({uid:user.uid,fragments:initialCount,schemaVersion:1,createdAt:firebase.firestore.FieldValue.serverTimestamp(),updatedAt:firebase.firestore.FieldValue.serverTimestamp()},{merge:true});
-   console.info('[Bright Progress] 기존 기기 기록을 계정에 연결했습니다.');
-  }
- }
- window.brightSyncFilmProgress=function(){
-  const user=auth.currentUser;
-  if(!user||localStorage.getItem('bright_film_progress_owner_uid')!==user.uid)return;
-  if(filmProgressSaveTimer)clearTimeout(filmProgressSaveTimer);
-  filmProgressSaveTimer=setTimeout(async()=>{
-   try{
-    const count=localFilmCount();
-    await store.collection('users').doc(user.uid).collection('progress').doc('film').set({uid:user.uid,fragments:count,schemaVersion:1,updatedAt:firebase.firestore.FieldValue.serverTimestamp()},{merge:true});
-   }catch(e){console.error('[Bright Progress] 필름 수량 서버 저장 실패:',e);}
-  },500);
- };
-
- const capsuleOwnerKey='bright_capsule_progress_owner_uid';
- async function loadCapsuleProgressForUser(user){
-  const ref=store.collection('users').doc(user.uid).collection('progress').doc('capsules');
-  const owner=localStorage.getItem(capsuleOwnerKey);
-  const snap=await ref.get();
-  if(snap.exists){
-   const data=snap.data()||{};
-   const records=Array.isArray(data.records)?data.records:[];
-   localStorage.setItem('gwangmyeong_collected_capsules',JSON.stringify(records));
-  }else{
-   let records=[];
-   if(!owner||owner===user.uid){
-    try{records=JSON.parse(localStorage.getItem('gwangmyeong_collected_capsules')||'[]');}catch(e){}
-   }
-   await ref.set({uid:user.uid,records,schemaVersion:1,createdAt:firebase.firestore.FieldValue.serverTimestamp(),updatedAt:firebase.firestore.FieldValue.serverTimestamp()},{merge:true});
-   localStorage.setItem('gwangmyeong_collected_capsules',JSON.stringify(records));
-  }
-  localStorage.setItem(capsuleOwnerKey,user.uid);
- }
- window.brightSyncCapsuleProgress=async function(){
-  const user=auth.currentUser;
-  if(!user||localStorage.getItem(capsuleOwnerKey)!==user.uid)return;
-  try{
-   let records=[];
-   try{records=JSON.parse(localStorage.getItem('gwangmyeong_collected_capsules')||'[]');}catch(e){}
-   await store.collection('users').doc(user.uid).collection('progress').doc('capsules').set({
-    uid:user.uid,records,schemaVersion:1,updatedAt:firebase.firestore.FieldValue.serverTimestamp()
-   },{merge:true});
-  }catch(e){console.error('[Bright Progress] 타임캡슐 기록 서버 저장 실패:',e);}
- };
- auth.onAuthStateChanged(async user=>{
-  if(user){
-   let claims={};
-   try{const token=await user.getIdTokenResult(true);claims=token.claims||{};}catch(e){console.warn('[Bright Admin] 관리자 권한 확인 실패:',e);}
-   const admin=claims.admin===true;
-   window.brightMonumentTestAccess = claims.monumentTest===true;
-   if(typeof window.setBrightAdminMode==='function')window.setBrightAdminMode(admin);
-   account.classList.add('is-signed-in');label.textContent=user.displayName||user.email||'로그인됨';$('bright-auth-form').style.display='none';$('bright-auth-user').style.display='block';$('bright-auth-user-name').textContent=user.displayName||'참여자';$('bright-auth-user-email').textContent=user.email||'';
-   await finishSignIn(user);
-   try{await loadFilmProgressForUser(user);await loadCapsuleProgressForUser(user);status('로그인 및 필름·타임캡슐 기록을 불러왔습니다.');}
-   catch(e){console.error('[Bright Progress] 계정 기록 불러오기 실패:',e);status('로그인은 되었지만 필름 기록을 불러오지 못했습니다. Firestore 규칙을 확인해 주세요.');}
-  }
-  else{window.brightMonumentTestAccess=false;if(typeof window.setBrightAdminMode==='function')window.setBrightAdminMode(false);account.classList.remove('is-signed-in');label.textContent='로그인';$('bright-auth-form').style.display='block';$('bright-auth-user').style.display='none';}
- });
- window.brightAuth={get currentUser(){return auth.currentUser;},open,signOut:()=>auth.signOut()};
-})();
-</script>
-
-</body>
-</html>
+ function localFilmCount(){return Math.max(0,parseInt(localStorage.getItem('gwangmyeong_fragments')||String(window.userFragments||0),10)||
