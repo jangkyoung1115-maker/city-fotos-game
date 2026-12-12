@@ -1551,10 +1551,9 @@ html body #project-intro .mobile-title-copy p{
         <input type="text" id="admin-photo-year" class="form-input" placeholder="사진 연도 (예: 1980년대, 선택사항)">
 
         <div style="background: #fdfdfd; padding: 6px; border-radius: 8px; margin: 4px 0; border: 1px solid #ddd; text-align: left;">
-            <label style="font-size: 11px; font-weight: bold; color: #333;">📸 사진 선택 (폰 갤러리)</label>
-            <input type="file" id="admin-file" accept="image/*" class="form-input" style="margin-top: 2px; font-size: 11px; padding: 4px;">
-            <div style="font-size: 10px; color: #666; margin: 2px 0; text-align: center;">--- 또는 이미지 URL (추천) ---</div>
-            <input type="text" id="admin-url" class="form-input" placeholder="https:// 이미지 주소 입력" style="margin-bottom: 2px; padding: 6px;">
+            <label style="font-size: 11px; font-weight: bold; color: #333;">📸 기록 사진 URL</label>
+            <input type="url" id="admin-url" class="form-input" placeholder="https:// 공개 이미지 주소 입력" style="margin-bottom: 2px; padding: 6px;">
+            <div style="font-size:10px;color:#666;margin-top:3px;">로그인 없이 열리는 이미지 주소를 입력해 주세요.</div>
         </div>
 
         <input type="text" id="admin-desc" class="form-input" placeholder="상세 설명">
@@ -3548,7 +3547,6 @@ window.addEventListener('DOMContentLoaded',()=>{playProjectIntro();});
             document.getElementById('admin-capsule-level').value = "lv1";
             document.getElementById('admin-photo-year').value = "";
             document.getElementById('admin-desc').value = "";
-            document.getElementById('admin-file').value = "";
             document.getElementById('admin-url').value = "";
             
             let center = map.getCenter();
@@ -3567,60 +3565,20 @@ window.addEventListener('DOMContentLoaded',()=>{playProjectIntro();});
         }
 
         function processAndSaveCapsule() {
-            let editId = document.getElementById('edit-capsule-id').value;
-            let title = document.getElementById('admin-title').value.trim();
-            let region = document.getElementById('admin-region').value.trim() || "광명동";
-            let capsuleType = document.getElementById('admin-capsule-type').value || "modern";
-            let capsuleLevel = document.getElementById('admin-capsule-level').value === 'lv2' ? 'lv2' : 'lv1';
-            let photoYear = document.getElementById('admin-photo-year').value.trim();
-            let desc = document.getElementById('admin-desc').value.trim();
-            let urlInput = document.getElementById('admin-url').value.trim();
-            let fileInput = document.getElementById('admin-file');
-
-            if (!title) {
-                alert("타임캡슐 제목을 입력해주세요!");
-                return;
-            }
-            if (pickedLat === null || pickedLon === null) {
-                let center = map.getCenter();
-                pickedLat = center.lat;
-                pickedLon = center.lng;
-            }
-
-            if (fileInput.files && fileInput.files[0]) {
-                let file = fileInput.files[0];
-                let reader = new FileReader();
-
-                reader.onload = function(e) {
-                    let img = new Image();
-                    img.src = e.target.result;
-                    img.onload = function() {
-                        let canvas = document.createElement('canvas');
-                        let max_size = 300;
-                        let width = img.width;
-                        let height = img.height;
-
-                        if (width > height) {
-                            if (width > max_size) { height *= max_size / width; width = max_size; }
-                        } else {
-                            if (height > max_size) { width *= max_size / height; height = max_size; }
-                        }
-
-                        canvas.width = width;
-                        canvas.height = height;
-                        let ctx = canvas.getContext('2d');
-                        ctx.drawImage(img, 0, 0, width, height);
-
-                        let compressedDataUrl = canvas.toDataURL('image/jpeg', 0.6);
-                        saveCapsuleData(editId, title, region, desc, compressedDataUrl, pickedLat, pickedLon, capsuleType, photoYear, capsuleLevel);
-                    };
-                };
-                reader.readAsDataURL(file);
-            } else if (urlInput) {
-                saveCapsuleData(editId, title, region, desc, urlInput, pickedLat, pickedLon, capsuleType, photoYear, capsuleLevel);
-            } else {
-                alert("사진 파일을 선택하거나 이미지 URL을 입력해주세요!");
-            }
+            const editId = document.getElementById('edit-capsule-id').value;
+            const title = document.getElementById('admin-title').value.trim();
+            const region = document.getElementById('admin-region').value.trim() || '광명동';
+            const capsuleType = document.getElementById('admin-capsule-type').value || 'modern';
+            const capsuleLevel = document.getElementById('admin-capsule-level').value === 'lv2' ? 'lv2' : 'lv1';
+            const photoYear = document.getElementById('admin-photo-year').value.trim();
+            const desc = document.getElementById('admin-desc').value.trim();
+            const imageUrl = document.getElementById('admin-url').value.trim();
+            if (!title) { alert('타임캡슐 제목을 입력해주세요!'); return; }
+            if (!imageUrl) { alert('기록 사진의 공개 이미지 URL을 입력해주세요.'); return; }
+            try { const parsed = new URL(imageUrl); if (!['http:','https:'].includes(parsed.protocol)) throw new Error(); }
+            catch(e) { alert('올바른 http 또는 https 이미지 URL을 입력해주세요.'); return; }
+            if (pickedLat === null || pickedLon === null) { const center = map.getCenter(); pickedLat = center.lat; pickedLon = center.lng; }
+            saveCapsuleData(editId, title, region, desc, imageUrl, pickedLat, pickedLon, capsuleType, photoYear, capsuleLevel);
         }
 
         function saveCapsuleData(editId, title, region, desc, imageUrl, lat, lon, capsuleType, photoYear, capsuleLevel) {
@@ -4598,8 +4556,12 @@ async function openCapsuleAR(){
   const frame=document.getElementById('capsule-ar-frame');
   if(!overlay||!frame){alert('3D AR 화면을 불러올 수 없습니다.');return;}
   // Android Studio에서 완성·시연한 Three.js AR 화면을 별도 프레임으로 실행합니다.
-  const title=encodeURIComponent(activeCapsule.title||'타임캡슐');
-  frame.src='./ar/index.html?title='+title+'&capsuleId='+encodeURIComponent(activeCapsule.id||'');
+  const arQuery=new URLSearchParams({
+    title:activeCapsule.title||'타임캡슐', capsuleId:activeCapsule.id||'',
+    photoUrl:resolveCapsulePhotoUrl(activeCapsule), photoYear:activeCapsule.photoYear||'',
+    region:activeCapsule.region||'', desc:activeCapsule.desc||''
+  });
+  frame.src='./ar/index.html?'+arQuery.toString();
   overlay.style.display='block';
 }
 function closeCapsuleAR(){
