@@ -216,7 +216,7 @@
       archiveTexture.needsUpdate=true;
       return photoLoaded;
     }
-    const archiveSheetReady=buildDynamicArchiveSheet().catch(err=>{console.error('기록지 사진 구성 실패',err);return false;});
+    window.__brightArchiveReady=false; const archiveSheetReady=buildDynamicArchiveSheet().catch(err=>{console.error('기록지 사진 구성 실패',err);return false;}).then(ok=>{window.__brightArchiveReady=true; if(!ok){hint.textContent='사진을 불러오지 못했습니다. URL과 이미지 서버의 공개 접근/CORS 설정을 확인해 주세요.';} return ok;});
     const archiveMat=new THREE.MeshBasicMaterial({map:archiveTexture,transparent:true,opacity:0,side:THREE.DoubleSide,depthWrite:false});
     // One landscape archival sheet: photograph, paper, and handwritten record are a single object.
     const archiveCard=new THREE.Mesh(new THREE.PlaneGeometry(1.62,1.25),archiveMat);archiveCard.position.set(0,0,.78);archiveGroup.add(archiveCard);
@@ -470,7 +470,7 @@ function getGuestbookEntries(){try{return JSON.parse(localStorage.getItem('brigh
      if(elapsed<1.2)hint.textContent='수정 면이 빛을 흩뿌리며 떨어져 나갑니다…';
      else if(elapsed<2.25)hint.textContent='수정이 빛의 입자로 사라지고, 기록지가 모습을 드러냅니다…';
      else if(elapsed<3.6)hint.textContent='기록지가 방향을 돌려 천천히 다가옵니다…';
-     if(elapsed>=3.75){const pose=getFrontRecordPose();archiveGroup.position.copy(pose.position);archiveGroup.quaternion.copy(pose.quaternion);archiveGroup.scale.setScalar(pose.scale);homePose={position:pose.position.clone(),quaternion:pose.quaternion.clone(),scale:pose.scale};opened=true;opening=false;restart.style.display='none';frontView.style.display='flex';recordControls.style.display='none';pageCorner.style.display='block';leftTurn.style.display='block';setPage(0);hint.textContent='사진을 누르면 사진만 크게 볼 수 있습니다. 기록지는 손가락으로 이동·확대할 수 있습니다.';bar.style.width='100%';}
+     if(elapsed>=3.75){if(!window.__brightArchiveReady){hint.textContent='등록된 사진을 불러오는 중입니다…';return;}const pose=getFrontRecordPose();archiveGroup.position.copy(pose.position);archiveGroup.quaternion.copy(pose.quaternion);archiveGroup.scale.setScalar(pose.scale);homePose={position:pose.position.clone(),quaternion:pose.quaternion.clone(),scale:pose.scale};opened=true;opening=false;restart.style.display='none';frontView.style.display='flex';recordControls.style.display='none';pageCorner.style.display='block';leftTurn.style.display='block';setPage(0);hint.textContent='사진을 누르면 사진만 크게 볼 수 있습니다. 기록지는 손가락으로 이동·확대할 수 있습니다.';bar.style.width='100%';}
     }
     function reset(){
      root.rotation.set(0,0,0);root.scale.setScalar(1);
