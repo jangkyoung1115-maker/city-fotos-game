@@ -747,6 +747,25 @@
 @keyframes pParticle{0%{opacity:0;transform:translateY(0) scale(.4)}15%{opacity:.9}100%{opacity:0;transform:translateY(-48vh) translateX(22px) scale(0)}}
 @media(prefers-reduced-motion:reduce){#project-intro *,#buried-blue-light *{animation-duration:12s!important}}
 
+
+        /* 지도 오브제 안내: 카드형 검은 배경 대신 투명한 한 줄 라벨만 표시 */
+        .bright-minimal-marker-popup { pointer-events:none !important; }
+        .bright-minimal-marker-popup .maplibregl-popup-content {
+            padding:2px 4px !important;
+            margin:0 !important;
+            border:0 !important;
+            border-radius:0 !important;
+            background:transparent !important;
+            box-shadow:none !important;
+            color:#fff !important;
+            font-size:12px !important;
+            font-weight:700 !important;
+            line-height:1.25 !important;
+            text-shadow:0 1px 3px rgba(0,0,0,.95), 0 0 5px rgba(0,0,0,.85) !important;
+            white-space:nowrap !important;
+        }
+        .bright-minimal-marker-popup .maplibregl-popup-tip { display:none !important; }
+
 </style>
 <!-- v45: photo preload guard + layered LV.1 opening poses -->
 
@@ -2049,7 +2068,12 @@ window.addEventListener('DOMContentLoaded',()=>{playProjectIntro();});
                 this.popupHTML = html;
                 this.element.addEventListener('mouseenter', () => {
                     if (this.popupHTML) {
-                        this.popup = new maplibregl.Popup({ offset: 18, closeButton: false })
+                        this.popup = new maplibregl.Popup({
+                            offset: 14,
+                            closeButton: false,
+                            closeOnClick: false,
+                            className: 'bright-minimal-marker-popup'
+                        })
                             .setLngLat(this.marker.getLngLat()).setHTML(this.popupHTML).addTo(this._map);
                     }
                 });
@@ -2755,13 +2779,15 @@ window.addEventListener('DOMContentLoaded',()=>{playProjectIntro();});
                 let crystalIcon = getCapsuleMarkerIcon(capsuleImage, collected, map.getZoom(), capsuleLevel);
 
                 let marker = L.marker([capLat, capLon], {icon: crystalIcon});
-                let yearLabel = cap.photoYear ? `<br>사진 시기: ${cap.photoYear}` : '';
-                marker.bindPopup(`<b>[${capsuleLevel.toUpperCase()} · ${cap.region || '기타'}] ${cap.title}</b>${yearLabel}<br>${collected ? '수집 완료 · 빛의 흔적을 눌러 사진 다시 보기' : '미발견 타임캡슐'}`);
+                if (!collected) {
+                    marker.bindPopup(capsuleLevel === 'lv2' ? '미발견 모뉴먼트' : '미발견 타임캡슐');
+                }
                 // GPS로 해당 타임캡슐 15m 이내에 접근한 경우에만 클릭하여 개봉할 수 있습니다.
                 marker.on('click', function() {
                     const latestAlbum = getAlbum();
                     if (isCapsuleCollected(cap.id) || latestAlbum.some(item => item.id === cap.id)) {
-                        openCollectedCapsulePhoto(cap);
+                        activeCapsule = cap;
+                        openCapsuleAR();
                         return;
                     }
                     if (!Number.isFinite(currentLat) || !Number.isFinite(currentLon)) {
@@ -2802,9 +2828,9 @@ window.addEventListener('DOMContentLoaded',()=>{playProjectIntro();});
                 marker._filmShardImage = shardImage;
                 
                 if (isAdminMode) {
-                    marker.bindPopup("<b>🛠️ [관리자] 필름 조각</b><br>클릭하면 이 필름이 삭제됩니다.");
+                    marker.bindPopup("필름 조각 관리");
                 } else {
-                    marker.bindPopup("<b>🎞️ 크리스털 필름 파편</b><br>가까이 다가가서 수집하세요!");
+                    marker.bindPopup("미발견 필름 조각");
                 }
                 
                 marker.on('click', function() {
@@ -2961,7 +2987,7 @@ window.addEventListener('DOMContentLoaded',()=>{playProjectIntro();});
                             iconAnchor: [24, 73]
                         });
 
-                        userMarker = L.marker([currentLat, currentLon], {icon: userIcon, zIndexOffset: 1000}).addTo(map).bindPopup("<b>빛의 탐사자 · 내 위치</b>");
+                        userMarker = L.marker([currentLat, currentLon], {icon: userIcon, zIndexOffset: 1000}).addTo(map);
                         updateZoomPresentation();
                         // GPS는 내 위치 마커만 갱신합니다. 지도는 광명시 전체를 볼 수 있도록
                         // 사용자가 직접 이동/확대/축소할 수 있게 자동 중심 이동하지 않습니다.
