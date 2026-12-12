@@ -1757,7 +1757,7 @@ window.addEventListener('DOMContentLoaded',()=>{playProjectIntro();});
         const storage = firebase.storage();
 
         // AR iframe과 타임캡슐 흔적 기록지가 함께 사용하는 방명록 저장소.
-        // 양쪽 화면 모두 capsule_memories 컬렉션을 기준으로 읽고 씁니다.
+        // 읽기는 공개, 작성·수정·삭제는 Firebase 로그인 계정 UID 소유권으로 제한합니다.
         window.addEventListener('message', async (event) => {
             if (event.origin !== location.origin || !event.data || event.data.channel !== 'bright-guestbook') return;
             const { requestId, action, capsuleId, payload } = event.data;
@@ -1767,45 +1767,60 @@ window.addEventListener('DOMContentLoaded',()=>{playProjectIntro();});
             }, event.origin);
             try {
                 const collection = db.collection('capsule_memories');
+                const user = firebase.auth().currentUser;
+                const isAdmin = !!(user && user.getIdTokenResult && (await user.getIdTokenResult()).claims.admin === true);
                 if (action === 'list') {
                     const snap = await collection.where('capsuleId', '==', String(capsuleId)).get();
                     const rows = [];
                     snap.forEach(doc => rows.push({ ...doc.data(), id: doc.id }));
                     reply(true, rows);
-                } else if (action === 'add') {
-                    const safe = { ...payload, capsuleId: String(capsuleId), status: 'published' };
-                    delete safe.id;
+                    return;
+                }
+                if (!user) throw new Error('방명록 작성과 관리는 Google 또는 이메일 계정으로 로그인한 후 이용할 수 있습니다.');
+                if (action === 'add') {
+                    const safe = { ...payload, capsuleId: String(capsuleId), status: 'published', ownerUid: user.uid, authorId: user.uid };
+                    delete safe.id; delete safe.password;
+                    if (!safe.author) safe.author = safe.name || user.displayName || '참여자';
+                    if (!safe.name) safe.name = safe.author;
+                    if (!safe.text) safe.text = safe.message || '';
+                    if (!safe.message) safe.message = safe.text;
                     const ref = await collection.add(safe);
                     reply(true, { ...safe, id: ref.id });
                 } else if (action === 'migrate') {
                     const rows = Array.isArray(payload?.entries) ? payload.entries : [];
                     const batch = db.batch();
-                    rows.slice(0, 200).forEach(row => {
-                        if (!row?.id) return;
+                    let migrated = 0;
+                    for (const row of rows.slice(0, 200)) {
+                        if (!row?.id) continue;
                         const ref = collection.doc(String(row.id));
-                        const safe = { ...row, id: undefined, capsuleId: String(capsuleId), status: 'published' };
-                        delete safe.id;
-                        batch.set(ref, safe, { merge: true });
-                    });
-                    await batch.commit();
-                    reply(true, { migrated: rows.length });
-                } else if (action === 'update') {
+                        const existing = await ref.get();
+                        if (existing.exists) continue;
+                        const safe = { ...row, capsuleId: String(capsuleId), status: 'published', ownerUid: user.uid, authorId: user.uid };
+                        delete safe.id; delete safe.password;
+                        if (!safe.author) safe.author = safe.name || user.displayName || '참여자';
+                        if (!safe.name) safe.name = safe.author;
+                        if (!safe.text) safe.text = safe.message || '';
+                        if (!safe.message) safe.message = safe.text;
+                        batch.set(ref, safe); migrated++;
+                    }
+                    if (migrated) await batch.commit();
+                    reply(true, { migrated });
+                } else if (action === 'update' || action === 'delete') {
                     const id = String(payload?.id || '');
                     if (!id) throw new Error('기록 ID가 없습니다.');
                     const ref = collection.doc(id);
                     const doc = await ref.get();
                     if (!doc.exists || String(doc.data().capsuleId) !== String(capsuleId)) throw new Error('해당 타임캡슐의 기록을 찾을 수 없습니다.');
-                    const patch = { ...payload }; delete patch.id; delete patch.capsuleId;
-                    await ref.update(patch);
-                    reply(true, { ...doc.data(), ...patch, id });
-                } else if (action === 'delete') {
-                    const id = String(payload?.id || '');
-                    if (!id) throw new Error('기록 ID가 없습니다.');
-                    const ref = collection.doc(id);
-                    const doc = await ref.get();
-                    if (!doc.exists || String(doc.data().capsuleId) !== String(capsuleId)) throw new Error('해당 타임캡슐의 기록을 찾을 수 없습니다.');
-                    await ref.delete();
-                    reply(true, { id });
+                    const data = doc.data() || {};
+                    if (!isAdmin && data.ownerUid !== user.uid) throw new Error('본인이 작성한 기록만 수정하거나 삭제할 수 있습니다.');
+                    if (action === 'delete') {
+                        await ref.delete();
+                        reply(true, { id });
+                    } else {
+                        const patch = { ...payload }; delete patch.id; delete patch.capsuleId; delete patch.ownerUid; delete patch.authorId; delete patch.password;
+                        await ref.update(patch);
+                        reply(true, { ...data, ...patch, id });
+                    }
                 } else {
                     throw new Error('지원하지 않는 방명록 작업입니다.');
                 }
@@ -4581,11 +4596,13 @@ async function submitCapsuleMemory(){
   const textValue=document.getElementById('capsule-memory-text').value.trim();
   if(!textValue){alert('기억이나 추억을 입력해 주세요.');return;}
   const capsule=capsuleMemoryTarget;
-  const item={id:'local_'+Date.now()+'_'+Math.random().toString(36).slice(2,7),capsuleId:capsule.id,capsuleTitle:capsule.title||'',region:capsule.region||'',author:document.getElementById('capsule-memory-author').value.trim()||'익명의 참여자',text:textValue,createdAt:new Date().toISOString(),status:'published'};
+  const signedUser=window.brightAuth&&window.brightAuth.currentUser;
+  if(!signedUser){alert('방명록을 남기려면 먼저 계정으로 로그인해 주세요.');if(window.brightAuth&&window.brightAuth.open)window.brightAuth.open();return;}
+  const item={id:'local_'+Date.now()+'_'+Math.random().toString(36).slice(2,7),capsuleId:capsule.id,capsuleTitle:capsule.title||'',region:capsule.region||'',author:document.getElementById('capsule-memory-author').value.trim()||signedUser.displayName||'참여자',name:document.getElementById('capsule-memory-author').value.trim()||signedUser.displayName||'참여자',text:textValue,message:textValue,createdAt:new Date().toISOString(),date:new Date().toLocaleDateString('ko-KR'),status:'published',ownerUid:signedUser.uid,authorId:signedUser.uid};
   const local=getCapsuleMemoryLocal(capsule.id);local.push(item);setCapsuleMemoryLocal(capsule.id,local);
   const status=document.getElementById('capsule-memory-status');status.textContent='기록을 저장했습니다. 다른 이용자와 공유하려고 서버에도 전송합니다.';
   try{
-    const payload={capsuleId:item.capsuleId,capsuleTitle:item.capsuleTitle,region:item.region,author:item.author,text:item.text,createdAt:item.createdAt,status:'published'};
+    const payload={capsuleId:item.capsuleId,capsuleTitle:item.capsuleTitle,region:item.region,author:item.author,name:item.name,text:item.text,message:item.message,date:item.date,createdAt:item.createdAt,status:'published',ownerUid:item.ownerUid,authorId:item.authorId,replyTo:null};
     const ref=await db.collection('capsule_memories').add(payload);
     item.id=ref.id;item.source='cloud';setCapsuleMemoryLocal(capsule.id,local.map(x=>x.id.startsWith('local_')&&x.text===item.text&&x.createdAt===item.createdAt?item:x));
     status.textContent='저장 및 공유가 완료되었습니다.';
