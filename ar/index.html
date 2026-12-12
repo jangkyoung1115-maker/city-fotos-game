@@ -360,11 +360,11 @@ function getGuestbookEntries(){try{return JSON.parse(localStorage.getItem('brigh
      return true;
     }
     function renderGuestbookEntries(){ /* 기록은 종이 위에 직접 표시합니다. */ }
-    function setPage(n){currentPage=Math.max(0,Math.min(guestbookMaxPage(),n));if(currentPage===0)archiveMat.map=archiveTexture;else archiveMat.map=makePageTexture(currentPage);archiveMat.needsUpdate=true;pageLabel.textContent='';guestbookPanel.style.display='none';guestbookForm.style.display='none';}
+    function setPage(n){currentPage=Math.max(0,Math.min(guestbookMaxPage(),n));if(currentPage===0)archiveMat.map=archiveTexture;else archiveMat.map=makePageTexture(currentPage);archiveMat.needsUpdate=true;pageLabel.textContent='';guestbookPanel.style.display='none';guestbookForm.style.display='none';hint.textContent='';}
     function showPhoto(){
      if(!capsulePhotoUrl){hint.textContent='이 기록지에는 사진 URL이 등록되어 있지 않습니다.';return;}
      largePhoto.onerror=()=>{hint.textContent='원본 사진을 열지 못했습니다. 사진 URL의 공개 접근 권한을 확인해 주세요.';};
-     largePhoto.onload=null;
+     largePhoto.onload=()=>{hint.textContent='';};
      largePhoto.crossOrigin='anonymous';largePhoto.removeAttribute('src');largePhoto.src=capsulePhotoUrl;
      
      resetPhotoOverlay();photoOnly=true;archiveGroup.visible=false;pageCorner.style.display='none';leftTurn.style.display='none';recordControls.style.display='none';frontView.style.display='none';guestbookPanel.style.display='none';photoModal.style.display='flex';
@@ -534,7 +534,7 @@ function getGuestbookEntries(){try{return JSON.parse(localStorage.getItem('brigh
      if(opening||opened||panels.length===0)return;
      // URL 사진과 기록지 텍스처가 준비된 뒤에만 개봉 연출을 시작합니다.
      opening=true;
-     
+     hint.textContent='';
      const photoReady=await archiveSheetReady;
      if(!photoReady){
       opening=false;
@@ -551,7 +551,7 @@ function getGuestbookEntries(){try{return JSON.parse(localStorage.getItem('brigh
      archiveGroup.quaternion.copy(photoStartQuat);
      archiveGroup.scale.setScalar(.78);
      recordFlight=null;
-     vibrate(45)
+     hint.textContent='';vibrate(45)
     }
     function updateOpening(t){
      const elapsed=t-openStart;bar.style.width=Math.min(100,elapsed/3.75*100)+'%';
@@ -583,10 +583,10 @@ function getGuestbookEntries(){try{return JSON.parse(localStorage.getItem('brigh
       archiveGroup.quaternion.copy(photoStartQuat).slerp(pose.quaternion,q);
       archiveGroup.scale.setScalar(THREE.MathUtils.lerp(.78,pose.scale,q));
      }
-     if(elapsed<1.2)
-     else if(elapsed<2.25)
-     else if(elapsed<3.6)
-     if(elapsed>=3.75){if(!window.__brightArchiveReady){return;}const pose=getFrontRecordPose();archiveGroup.position.copy(pose.position);archiveGroup.quaternion.copy(pose.quaternion);archiveGroup.scale.setScalar(pose.scale);homePose={position:pose.position.clone(),quaternion:pose.quaternion.clone(),scale:pose.scale};opened=true;opening=false;restart.style.display='none';frontView.style.display='flex';recordControls.style.display='none';pageCorner.style.display='block';leftTurn.style.display='block';setPage(0);bar.style.width='100%';}
+     if(elapsed<1.2)hint.textContent='';
+     else if(elapsed<2.25)hint.textContent='';
+     else if(elapsed<3.6)hint.textContent='';
+     if(elapsed>=3.75){if(!window.__brightArchiveReady){hint.textContent='';return;}const pose=getFrontRecordPose();archiveGroup.position.copy(pose.position);archiveGroup.quaternion.copy(pose.quaternion);archiveGroup.scale.setScalar(pose.scale);homePose={position:pose.position.clone(),quaternion:pose.quaternion.clone(),scale:pose.scale};opened=true;opening=false;restart.style.display='none';frontView.style.display='flex';recordControls.style.display='none';pageCorner.style.display='block';leftTurn.style.display='block';setPage(0);hint.textContent='';bar.style.width='100%';}
     }
     function reset(){
      root.rotation.set(0,0,0);root.scale.setScalar(1);
@@ -607,7 +607,7 @@ function getGuestbookEntries(){try{return JSON.parse(localStorage.getItem('brigh
      activePointers.clear();gestureBase=null;photoTapCandidate=false;photoTapStart=null;
      const pose=getFrontRecordPose();
      frontAlign={from:archiveGroup.quaternion.clone(),to:pose.quaternion.clone(),fromPos:archiveGroup.position.clone(),toPos:pose.position.clone(),fromScale:archiveGroup.scale.x,toScale:pose.scale,start:performance.now(),duration:650};
-     
+     hint.textContent='';
     }
     frontView.addEventListener('pointerdown',e=>{e.stopPropagation();});
     frontView.addEventListener('click',e=>{e.preventDefault();e.stopPropagation();alignRecordToCover();});
@@ -768,7 +768,7 @@ function getGuestbookEntries(){try{return JSON.parse(localStorage.getItem('brigh
      pageCorner.style.top=`${Math.max(3,Math.min(innerHeight-32,yr-18))}px`;
      pageCorner.style.display=currentPage<guestbookMaxPage()?'flex':'none';leftTurn.style.display=currentPage>0?'flex':'none';pageCorner.style.pointerEvents='auto';leftTurn.style.pointerEvents='auto';leftTurn.style.left=`${Math.max(3,Math.min(innerWidth-27,xl+5))}px`;leftTurn.style.top=`${Math.max(3,Math.min(innerHeight-32,yl-18))}px`;
     }
-    function animate(){requestAnimationFrame(animate);const t=clock.getElapsedTime();if(!opening&&!opened)root.rotation.y+=.0025;if(opening)updateOpening(t);if(pageTurning)updatePageTurn();updatePageCornerPosition();if(frontAlign){const q=Math.min(1,(performance.now()-frontAlign.start)/frontAlign.duration);const eased=q*q*(3-2*q);archiveGroup.quaternion.copy(frontAlign.from).slerp(frontAlign.to,eased);archiveGroup.position.lerpVectors(frontAlign.fromPos,frontAlign.toPos,eased);archiveGroup.scale.setScalar(THREE.MathUtils.lerp(frontAlign.fromScale,frontAlign.toScale,eased));if(q>=1){archiveGroup.quaternion.copy(frontAlign.to);archiveGroup.position.copy(frontAlign.toPos);archiveGroup.scale.setScalar(frontAlign.toScale);frontAlign=null;}}renderer.render(scene,camera)}
+    function animate(){requestAnimationFrame(animate);const t=clock.getElapsedTime();if(!opening&&!opened)root.rotation.y+=.0025;if(opening)updateOpening(t);if(pageTurning)updatePageTurn();updatePageCornerPosition();if(frontAlign){const q=Math.min(1,(performance.now()-frontAlign.start)/frontAlign.duration);const eased=q*q*(3-2*q);archiveGroup.quaternion.copy(frontAlign.from).slerp(frontAlign.to,eased);archiveGroup.position.lerpVectors(frontAlign.fromPos,frontAlign.toPos,eased);archiveGroup.scale.setScalar(THREE.MathUtils.lerp(frontAlign.fromScale,frontAlign.toScale,eased));if(q>=1){archiveGroup.quaternion.copy(frontAlign.to);archiveGroup.position.copy(frontAlign.toPos);archiveGroup.scale.setScalar(frontAlign.toScale);frontAlign=null;hint.textContent='';}}renderer.render(scene,camera)}
     animate();
     addEventListener('resize',()=>{camera.aspect=innerWidth/innerHeight;camera.updateProjectionMatrix();renderer.setSize(innerWidth,innerHeight)});
 </script></body></html>
