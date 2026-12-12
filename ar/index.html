@@ -122,7 +122,7 @@
 
 <button id="leftTurn" title="이전 페이지" aria-label="이전 페이지">‹</button><button id="pageCorner" title="다음 페이지" aria-label="다음 페이지">›</button>
 <div id="recordControls"><button id="prevPage">이전 페이지</button><span id="pageLabel">표지 · 1 / 3</span><button id="nextPage">다음 페이지</button><button id="viewPhoto">사진 크게 보기</button></div>
-<div id="photoModal"><img id="largePhoto" src="" alt="기록지 사진 원본"><div class="note">현재 풍경 위에 과거 사진을 겹쳐 보고 있습니다</div><div class="gestureHelp">아래로 쓸어내려 투명도 조절 · 두 손가락 확대·축소</div><div class="actions"><button id="captureBlend">현재 풍경 캡처</button><a id="downloadPhoto" href="#" download="gwangmyeong_archive_photo.jpg"><button>원본 저장</button></a><button id="closePhoto">기록지로 돌아가기</button></div></div>
+<div id="photoModal"><img id="largePhoto" src="" alt="기록지 사진 원본"><div class="gestureHelp">아래로 쓸어내려 투명도 조절 · 두 손가락 확대·축소</div><div class="actions"><button id="captureBlend">현재 풍경 캡처</button><a id="downloadPhoto" href="#" download="gwangmyeong_archive_photo.jpg"><button>원본 저장</button></a><button id="closePhoto">기록지로 돌아가기</button></div></div>
 <div id="entryActionMenu" style="display:none;position:fixed;z-index:40;left:50%;top:50%;transform:translate(-50%,-50%);width:min(84vw,340px);padding:18px;border:1px solid #b9a17b;border-radius:16px;background:rgba(12,27,43,.98);box-shadow:0 14px 44px #000b;color:#f5e7cc;text-align:center">
     <div id="entryActionTitle" style="font-size:15px;line-height:1.5;margin-bottom:14px"></div>
     <div style="display:grid;grid-template-columns:1fr 1fr;gap:9px">
@@ -377,8 +377,6 @@ function getGuestbookEntries(){try{return JSON.parse(localStorage.getItem('brigh
     function applyPhotoOverlay(){
       largePhoto.style.opacity=String(photoOpacity);
       largePhoto.style.transform=`translate(${photoOffsetX}px,${photoOffsetY}px) scale(${photoScale})`;
-      const note=photoModalEl.querySelector('.note');
-      note.textContent=`과거 사진 투명도 ${Math.round(photoOpacity*100)}% · 현재 풍경과 비교`;
     }
     function resetPhotoOverlay(){
       photoPointers.clear();photoGesture=null;photoOpacity=1;photoScale=1;photoOffsetX=0;photoOffsetY=0;applyPhotoOverlay();
