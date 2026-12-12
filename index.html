@@ -1756,6 +1756,65 @@ window.addEventListener('DOMContentLoaded',()=>{playProjectIntro();});
         const db = firebase.firestore();
         const storage = firebase.storage();
 
+        // AR iframe과 타임캡슐 흔적 기록지가 함께 사용하는 방명록 저장소.
+        // 양쪽 화면 모두 capsule_memories 컬렉션을 기준으로 읽고 씁니다.
+        window.addEventListener('message', async (event) => {
+            if (event.origin !== location.origin || !event.data || event.data.channel !== 'bright-guestbook') return;
+            const { requestId, action, capsuleId, payload } = event.data;
+            if (!requestId || !capsuleId || !event.source) return;
+            const reply = (ok, data, error) => event.source.postMessage({
+                channel: 'bright-guestbook', responseTo: requestId, ok, data: data ?? null, error: error || ''
+            }, event.origin);
+            try {
+                const collection = db.collection('capsule_memories');
+                if (action === 'list') {
+                    const snap = await collection.where('capsuleId', '==', String(capsuleId)).get();
+                    const rows = [];
+                    snap.forEach(doc => rows.push({ ...doc.data(), id: doc.id }));
+                    reply(true, rows);
+                } else if (action === 'add') {
+                    const safe = { ...payload, capsuleId: String(capsuleId), status: 'published' };
+                    delete safe.id;
+                    const ref = await collection.add(safe);
+                    reply(true, { ...safe, id: ref.id });
+                } else if (action === 'migrate') {
+                    const rows = Array.isArray(payload?.entries) ? payload.entries : [];
+                    const batch = db.batch();
+                    rows.slice(0, 200).forEach(row => {
+                        if (!row?.id) return;
+                        const ref = collection.doc(String(row.id));
+                        const safe = { ...row, id: undefined, capsuleId: String(capsuleId), status: 'published' };
+                        delete safe.id;
+                        batch.set(ref, safe, { merge: true });
+                    });
+                    await batch.commit();
+                    reply(true, { migrated: rows.length });
+                } else if (action === 'update') {
+                    const id = String(payload?.id || '');
+                    if (!id) throw new Error('기록 ID가 없습니다.');
+                    const ref = collection.doc(id);
+                    const doc = await ref.get();
+                    if (!doc.exists || String(doc.data().capsuleId) !== String(capsuleId)) throw new Error('해당 타임캡슐의 기록을 찾을 수 없습니다.');
+                    const patch = { ...payload }; delete patch.id; delete patch.capsuleId;
+                    await ref.update(patch);
+                    reply(true, { ...doc.data(), ...patch, id });
+                } else if (action === 'delete') {
+                    const id = String(payload?.id || '');
+                    if (!id) throw new Error('기록 ID가 없습니다.');
+                    const ref = collection.doc(id);
+                    const doc = await ref.get();
+                    if (!doc.exists || String(doc.data().capsuleId) !== String(capsuleId)) throw new Error('해당 타임캡슐의 기록을 찾을 수 없습니다.');
+                    await ref.delete();
+                    reply(true, { id });
+                } else {
+                    throw new Error('지원하지 않는 방명록 작업입니다.');
+                }
+            } catch (err) {
+                console.error('[공통 방명록]', err);
+                reply(false, null, err?.message || '방명록 서버 처리에 실패했습니다.');
+            }
+        });
+
         let cachedCapsules = [];
         let cachedFilms = [];
         let isAdminMode = false;

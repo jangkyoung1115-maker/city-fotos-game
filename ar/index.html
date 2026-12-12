@@ -148,6 +148,24 @@
     const selectedCapsuleTitle=arParams.get('title') || '타임캡슐';
     const selectedCapsuleId=(arParams.get('capsuleId') || '').trim();
     const guestbookStorageKey='brightShiningGuestbook_'+(selectedCapsuleId || 'unknown-capsule');
+    // AR 화면은 부모(index.html)의 Firebase 브리지를 통해 흔적 화면과 같은 컬렉션을 사용합니다.
+    const guestbookRequestMap = new Map();
+    let guestbookRequestSeq = 0;
+    addEventListener('message', event => {
+     if(event.origin!==location.origin || event.data?.channel!=='bright-guestbook' || !event.data.responseTo)return;
+     const pending=guestbookRequestMap.get(event.data.responseTo);if(!pending)return;
+     guestbookRequestMap.delete(event.data.responseTo);clearTimeout(pending.timer);
+     event.data.ok?pending.resolve(event.data.data):pending.reject(new Error(event.data.error||'공통 방명록 처리 실패'));
+    });
+    function sharedGuestbook(action,payload={}){
+     return new Promise((resolve,reject)=>{
+      if(!parent||parent===window){reject(new Error('공통 방명록 연결을 찾을 수 없습니다.'));return;}
+      const requestId='gbreq-'+(++guestbookRequestSeq)+'-'+Date.now();
+      const timer=setTimeout(()=>{guestbookRequestMap.delete(requestId);reject(new Error('방명록 서버 응답 시간이 초과되었습니다.'));},9000);
+      guestbookRequestMap.set(requestId,{resolve,reject,timer});
+      parent.postMessage({channel:'bright-guestbook',requestId,action,capsuleId:selectedCapsuleId,payload},location.origin);
+     });
+    }
     const capsulePhotoUrl=(arParams.get('photoUrl') || '').trim();
     const capsulePhotoYear=(arParams.get('photoYear') || '').trim() || '연도 미상';
     const capsuleRegion=(arParams.get('region') || '').trim() || '장소 미상';
@@ -241,8 +259,39 @@
     const archiveCard=new THREE.Mesh(new THREE.PlaneGeometry(1.62,1.25),archiveMat);archiveCard.position.set(0,0,.78);archiveGroup.add(archiveCard);
     let currentPage=0, pageTurning=false, turnPivot=null, turnMesh=null, turnStart=0, turnDirection=1, turnGeometry=null, turnBase=null, turnOldTex=null, homePose=null, photoOnly=false; const raycaster=new THREE.Raycaster(), pointerNdc=new THREE.Vector2();
     const pagePaperImage=new Image();pagePaperImage.src='./assets/archive_page_paper.png';
-function getGuestbookEntries(){try{return JSON.parse(localStorage.getItem(guestbookStorageKey)||'[]').map((e,i)=>({...e,id:e.id||('legacy-'+i)}));}catch(e){return [];}}
+function normalizeSharedGuestbookEntry(e,i){return {id:e.id||('legacy-'+i),name:e.name||e.author||'익명의 방문자',message:e.message||e.text||'',date:e.date||(e.createdAt?new Date(e.createdAt).toLocaleDateString('ko-KR'):''),replyTo:e.replyTo||null,passwordHash:e.passwordHash||'',password:e.password||'',createdAt:e.createdAt||new Date().toISOString(),authorId:e.authorId||''};}
+    function getGuestbookEntries(){try{return JSON.parse(localStorage.getItem(guestbookStorageKey)||'[]').map(normalizeSharedGuestbookEntry);}catch(e){return [];}}
     function saveGuestbookEntries(entries){try{localStorage.setItem(guestbookStorageKey,JSON.stringify(entries));return true;}catch(e){hint.textContent='방명록을 저장하지 못했습니다.';return false;}}
+    async function refreshSharedGuestbook(){
+     if(!selectedCapsuleId)return;
+     try{
+      // 이전 AR 버전의 기기별 방명록을 공통 컬렉션으로 한 번 옮깁니다.
+      const legacy=getGuestbookEntries();
+      if(legacy.length){
+       const cloudBefore=await sharedGuestbook('list');
+       const cloudIds=new Set((cloudBefore||[]).map(x=>String(x.id)));
+       const missing=[];
+       for(const old of legacy){
+        if(cloudIds.has(String(old.id)))continue;
+        const row={...old,author:old.name||'익명의 방문자',text:old.message||'',createdAt:old.createdAt||new Date().toISOString(),capsuleTitle:selectedCapsuleTitle,region:capsuleRegion,status:'published'};
+        delete row.password;
+        if(old.password)row.passwordHash=old.passwordHash||await hashGuestbookPassword(old.password);
+        missing.push(row);
+       }
+       if(missing.length)await sharedGuestbook('migrate',{entries:missing});
+      }
+      const rows=await sharedGuestbook('list');
+      const normalized=(rows||[]).map((e,i)=>normalizeSharedGuestbookEntry(e,i));
+      saveGuestbookEntries(normalized);
+      if(currentPage>0)setPage(currentPage);else setPage(0);
+     }catch(err){console.warn('[공통 방명록] 서버 목록을 불러오지 못했습니다.',err);hint.textContent='공유 방명록 연결에 실패했습니다. 네트워크와 Firebase 권한을 확인해 주세요.';}
+    }
+    async function hashGuestbookPassword(value){
+     if(!value)return '';
+     if(!crypto?.subtle)return value;
+     const bytes=await crypto.subtle.digest('SHA-256',new TextEncoder().encode(value));
+     return Array.from(new Uint8Array(bytes)).map(b=>b.toString(16).padStart(2,'0')).join('');
+    }
     function guestbookPages(){
      const all=getGuestbookEntries();
      const roots=all.filter(e=>!e.replyTo);
@@ -521,7 +570,7 @@ function getGuestbookEntries(){try{return JSON.parse(localStorage.getItem(guestb
      root.add(model);panels.forEach((p,i)=>makeStream(p,i));loading.style.display='none';
     },undefined,e=>{loading.textContent='3D 모델 또는 라이브러리 연결에 실패했습니다. 인터넷 연결과 GLB 파일 위치를 확인해 주세요.';console.error(e)});
     const ease=t=>{t=Math.max(0,Math.min(1,t));return t*t*(3-2*t)};
-    function vibrate(pattern=[42,28,58]){
+    function vibrate(pattern=[90,35,100,35,110,35,160]){
      try{
       if(typeof navigator!=='undefined' && typeof navigator.vibrate==='function') return navigator.vibrate(pattern);
      }catch(err){console.debug('[AR Haptics] 진동을 사용할 수 없습니다.',err);}
@@ -531,7 +580,7 @@ function getGuestbookEntries(){try{return JSON.parse(localStorage.getItem(guestb
      if(opening||opened||panels.length===0)return;
      // 길게 누르기 동작이 감지된 즉시 진동을 요청합니다. 비동기 이미지 대기 뒤에는
      // 브라우저의 사용자 동작 권한이 사라져 진동이 무시될 수 있기 때문입니다.
-     vibrate([42,28,58]);
+     vibrate([90,35,100,35,110,35,160]);
      // URL 사진과 기록지 텍스처가 준비된 뒤에만 개봉 연출을 시작합니다.
      opening=true;
      hint.textContent='';
@@ -604,6 +653,7 @@ function getGuestbookEntries(){try{return JSON.parse(localStorage.getItem(guestb
      if(photoOnly)closePhoto();
      pageTurning=false;pageTransition=null;archiveCard.position.x=0;archiveMat.opacity=1;
      setPage(0);archiveGroup.visible=true;guestbookPanel.style.display='none';guestbookForm.style.display='none';
+     refreshSharedGuestbook();
      activePointers.clear();gestureBase=null;photoTapCandidate=false;photoTapStart=null;
      const pose=getFrontRecordPose();
      frontAlign={from:archiveGroup.quaternion.clone(),to:pose.quaternion.clone(),fromPos:archiveGroup.position.clone(),toPos:pose.position.clone(),fromScale:archiveGroup.scale.x,toScale:pose.scale,start:performance.now(),duration:650};
@@ -732,28 +782,37 @@ function getGuestbookEntries(){try{return JSON.parse(localStorage.getItem(guestb
     document.querySelector('#editEntryBtn').addEventListener('click',()=>{const e=selectedGuestbookEntry;document.querySelector('#entryActionMenu').style.display='none';if(!e)return;openGuestbook('edit',e);});
     document.querySelector('#deleteEntryBtn').addEventListener('click',()=>{const e=selectedGuestbookEntry;document.querySelector('#entryActionMenu').style.display='none';if(!e)return;openGuestbook('delete',e);guestbookName.style.display='none';guestbookMessage.style.display='none';guestbookPassword.focus();});
     document.querySelector('#cancelGuestbook').addEventListener('click',()=>{guestbookForm.reset();guestbookForm.style.display='none';guestbookPanel.style.display='none';guestbookName.style.display='';guestbookMessage.style.display='';});
-    guestbookForm.addEventListener('submit',e=>{
-     e.preventDefault();const message=guestbookMessage.value.trim();if(guestbookMode!=='delete'&&!message)return;const password=guestbookPassword.value;if(password&&password.length<4){alert('비밀번호는 4자 이상 입력해 주세요.');return;}
+    guestbookForm.addEventListener('submit',async e=>{
+     e.preventDefault();const message=guestbookMessage.value.trim();if(guestbookMode!=='delete'&&!message)return;
+     const password=guestbookPassword.value;if(password&&password.length<4){alert('비밀번호는 4자 이상 입력해 주세요.');return;}
      const entries=getGuestbookEntries();const date=new Date().toLocaleDateString('ko-KR');
-     if(guestbookMode==='edit'||guestbookMode==='delete'){
-      const target=entries.find(v=>v.id===guestbookTargetId);if(!target)return;
-      if((target.password||'')!==(password||'')){alert('비밀번호가 일치하지 않습니다.');return;}
-      if(guestbookMode==='delete'){
-       if(!saveGuestbookEntries(entries.filter(v=>v.id!==guestbookTargetId)))return;
-       guestbookForm.reset();guestbookForm.style.display='none';guestbookPanel.style.display='none';guestbookName.style.display='';guestbookMessage.style.display='';setPage(currentPage);hint.textContent='기록을 삭제했습니다.';return;
+     const finish=(messageText)=>{guestbookForm.reset();guestbookForm.style.display='none';guestbookPanel.style.display='none';guestbookName.style.display='';guestbookMessage.style.display='';hint.textContent=messageText;setPage(currentPage);};
+     try{
+      if(guestbookMode==='edit'||guestbookMode==='delete'){
+       const target=entries.find(v=>v.id===guestbookTargetId);if(!target)return;
+       const suppliedHash=await hashGuestbookPassword(password);
+       const valid=target.passwordHash?(target.passwordHash===suppliedHash):(target.password||'')===(password||'');
+       if(!valid){alert('비밀번호가 일치하지 않습니다.');return;}
+       if(guestbookMode==='delete'){
+        await sharedGuestbook('delete',{id:guestbookTargetId});
+        saveGuestbookEntries(entries.filter(v=>v.id!==guestbookTargetId));
+        await refreshSharedGuestbook();finish('기록을 삭제했습니다.');return;
+       }
+       const patch={id:guestbookTargetId,name:guestbookName.value.trim()||'익명의 방문자',author:guestbookName.value.trim()||'익명의 방문자',message,text:message, date,createdAt:new Date().toISOString()};
+       if(password){patch.passwordHash=suppliedHash;}
+       delete patch.password;
+       await sharedGuestbook('update',patch);
+       const updated=entries.map(v=>v.id===guestbookTargetId?normalizeSharedGuestbookEntry({...v,...patch,passwordHash:patch.passwordHash||v.passwordHash,password:''}):v);
+       saveGuestbookEntries(updated);await refreshSharedGuestbook();finish('방명록을 수정했습니다.');
+      }else{
+       const passwordHash=await hashGuestbookPassword(password);
+       const author=guestbookName.value.trim()||'익명의 방문자';
+       const payload={name:author,author,message,text:message,date,createdAt:new Date().toISOString(),replyTo:guestbookMode==='reply'?guestbookTargetId:null,passwordHash,status:'published',capsuleTitle:selectedCapsuleTitle,region:capsuleRegion};
+       const saved=await sharedGuestbook('add',payload);
+       const next=[...entries,normalizeSharedGuestbookEntry({...payload,...saved})];saveGuestbookEntries(next);
+       await refreshSharedGuestbook();finish(guestbookMode==='reply'?'댓글을 기록했습니다.':'방명록이 기록되었습니다.');
       }
-     }
-     if(guestbookMode==='edit'){
-      const target=entries.find(v=>v.id===guestbookTargetId);if(!target)return;
-      target.name=guestbookName.value.trim()||'익명의 방문자';target.message=message;
-      if(password)target.password=password;
-      if(!saveGuestbookEntries(entries))return;
-      guestbookForm.reset();guestbookForm.style.display='none';guestbookPanel.style.display='none';guestbookName.style.display='';guestbookMessage.style.display='';setPage(currentPage);hint.textContent='방명록을 수정했습니다.';
-     }else{
-      const entry={id:'gb-'+Date.now()+'-'+Math.random().toString(36).slice(2,8),name:guestbookName.value.trim()||'익명의 방문자',message,password:password||'',date,replyTo:guestbookMode==='reply'?guestbookTargetId:null};
-      entries.push(entry);if(!saveGuestbookEntries(entries))return;
-      guestbookForm.reset();guestbookForm.style.display='none';guestbookPanel.style.display='none';guestbookName.style.display='';guestbookMessage.style.display='';setPage(guestbookMaxPage());hint.textContent=guestbookMode==='reply'?'댓글을 기록했습니다.':'방명록이 다음 빈 공간에 기록되었습니다.';
-     }
+     }catch(err){console.error('[공통 방명록 저장 실패]',err);alert('방명록을 서버에 저장하지 못했습니다. Firebase 연결 또는 보안 규칙을 확인해 주세요.\n'+(err.message||''));}
     });
     renderer.domElement.addEventListener('pointerdown',pointerDown);renderer.domElement.addEventListener('pointermove',pointerMove);window.addEventListener('pointerup',pointerUp);window.addEventListener('pointercancel',pointerUp);
     function updatePageCornerPosition(){

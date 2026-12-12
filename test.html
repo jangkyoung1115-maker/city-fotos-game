@@ -1756,6 +1756,65 @@ window.addEventListener('DOMContentLoaded',()=>{playProjectIntro();});
         const db = firebase.firestore();
         const storage = firebase.storage();
 
+        // AR iframe과 타임캡슐 흔적 기록지가 함께 사용하는 방명록 저장소.
+        // 양쪽 화면 모두 capsule_memories 컬렉션을 기준으로 읽고 씁니다.
+        window.addEventListener('message', async (event) => {
+            if (event.origin !== location.origin || !event.data || event.data.channel !== 'bright-guestbook') return;
+            const { requestId, action, capsuleId, payload } = event.data;
+            if (!requestId || !capsuleId || !event.source) return;
+            const reply = (ok, data, error) => event.source.postMessage({
+                channel: 'bright-guestbook', responseTo: requestId, ok, data: data ?? null, error: error || ''
+            }, event.origin);
+            try {
+                const collection = db.collection('capsule_memories');
+                if (action === 'list') {
+                    const snap = await collection.where('capsuleId', '==', String(capsuleId)).get();
+                    const rows = [];
+                    snap.forEach(doc => rows.push({ ...doc.data(), id: doc.id }));
+                    reply(true, rows);
+                } else if (action === 'add') {
+                    const safe = { ...payload, capsuleId: String(capsuleId), status: 'published' };
+                    delete safe.id;
+                    const ref = await collection.add(safe);
+                    reply(true, { ...safe, id: ref.id });
+                } else if (action === 'migrate') {
+                    const rows = Array.isArray(payload?.entries) ? payload.entries : [];
+                    const batch = db.batch();
+                    rows.slice(0, 200).forEach(row => {
+                        if (!row?.id) return;
+                        const ref = collection.doc(String(row.id));
+                        const safe = { ...row, id: undefined, capsuleId: String(capsuleId), status: 'published' };
+                        delete safe.id;
+                        batch.set(ref, safe, { merge: true });
+                    });
+                    await batch.commit();
+                    reply(true, { migrated: rows.length });
+                } else if (action === 'update') {
+                    const id = String(payload?.id || '');
+                    if (!id) throw new Error('기록 ID가 없습니다.');
+                    const ref = collection.doc(id);
+                    const doc = await ref.get();
+                    if (!doc.exists || String(doc.data().capsuleId) !== String(capsuleId)) throw new Error('해당 타임캡슐의 기록을 찾을 수 없습니다.');
+                    const patch = { ...payload }; delete patch.id; delete patch.capsuleId;
+                    await ref.update(patch);
+                    reply(true, { ...doc.data(), ...patch, id });
+                } else if (action === 'delete') {
+                    const id = String(payload?.id || '');
+                    if (!id) throw new Error('기록 ID가 없습니다.');
+                    const ref = collection.doc(id);
+                    const doc = await ref.get();
+                    if (!doc.exists || String(doc.data().capsuleId) !== String(capsuleId)) throw new Error('해당 타임캡슐의 기록을 찾을 수 없습니다.');
+                    await ref.delete();
+                    reply(true, { id });
+                } else {
+                    throw new Error('지원하지 않는 방명록 작업입니다.');
+                }
+            } catch (err) {
+                console.error('[공통 방명록]', err);
+                reply(false, null, err?.message || '방명록 서버 처리에 실패했습니다.');
+            }
+        });
+
         let cachedCapsules = [];
         let cachedFilms = [];
         let isAdminMode = false;
@@ -1774,7 +1833,7 @@ window.addEventListener('DOMContentLoaded',()=>{playProjectIntro();});
 
 
         const visualTestMode = new URLSearchParams(window.location.search).get('test') === 'true';
-        // 테스트 모드는 ?test=true 로 활성화합니다. 실제 수집/앨범/재화 기록은 변경하지 않습니다.
+        // 개봉 테스트 전용: GPS/수집 조건을 우회하되 실제 수집·앨범 기록은 저장하지 않습니다.
         const capsuleARTestMode = visualTestMode;
         window.brightCapsuleARTestMode = capsuleARTestMode;
 
@@ -2874,30 +2933,30 @@ window.addEventListener('DOMContentLoaded',()=>{playProjectIntro();});
                 // GPS로 해당 타임캡슐 15m 이내에 접근한 경우에만 클릭하여 개봉할 수 있습니다.
                 marker.on('click', function() {
                     const latestAlbum = getAlbum();
-                    if (!capsuleARTestMode && (isCapsuleCollected(cap.id) || latestAlbum.some(item => String(item.id ?? '') === String(cap.id ?? '')))) {
+                    if (capsuleARTestMode) {
+                        activeCapsule = cap;
+                        const discovery = document.getElementById('discovery-modal');
+                        if (discovery) discovery.style.display = 'block';
+                        const banner = document.getElementById('guide-banner');
+                        if (banner) banner.textContent = '개봉 테스트: ' + (cap.title || '타임캡슐') + ' 선택됨 · AR로 타임캡슐 열기를 눌러주세요.';
+                        return;
+                    }
+                    if (isCapsuleCollected(cap.id) || latestAlbum.some(item => String(item.id ?? '') === String(cap.id ?? ''))) {
                         activeCapsule = cap;
                         openCollectedCapsulePhoto(cap);
                         return;
                     }
-                    if(capsuleARTestMode){
-                        activeCapsule=cap;
-                        const discovery=document.getElementById('discovery-modal');
-                        if(discovery) discovery.style.display='block';
-                        const banner=document.getElementById('guide-banner');
-                        if(banner) banner.textContent='개봉 테스트: '+(cap.title||'타임캡슐')+' 선택됨 · AR로 타임캡슐 열기를 눌러주세요.';
-                        return;
-                    }
-                    if (!Number.isFinite(currentLat) || !Number.isFinite(currentLon)) {
+                    if (!capsuleARTestMode && (!Number.isFinite(currentLat) || !Number.isFinite(currentLon))) {
                         alert('GPS 위치를 확인할 수 없습니다. 위치 권한을 허용하고 다시 시도해주세요.');
                         return;
                     }
-                    if (!isGpsPositionInsideVisibleMap() || !map.getBounds().contains([capLon, capLat])) {
+                    if (!capsuleARTestMode && (!isGpsPositionInsideVisibleMap() || !map.getBounds().contains([capLon, capLat]))) {
                         const banner = document.getElementById('guide-banner');
                         if (banner) banner.innerText = '현재 GPS 위치가 화면에 표시된 지도와 일치할 때 타임캡슐을 발견할 수 있습니다.';
                         return;
                     }
                     const distanceToCapsule = getDistanceFromLatLonInMeters(currentLat, currentLon, capLat, capLon);
-                    if (distanceToCapsule > 15) {
+                    if (!capsuleARTestMode && distanceToCapsule > 15) {
                         const banner = document.getElementById('guide-banner');
                         if (banner) banner.innerText = `타임캡슐까지 ${Math.round(distanceToCapsule)}m · 15m 이내로 접근해 주세요.`;
                         return;
@@ -4773,8 +4832,8 @@ if(capsuleARTestMode){
     if(document.getElementById('bright-ar-test-banner')) return;
     const banner=document.createElement('div');
     banner.id='bright-ar-test-banner';
-    banner.textContent='개봉 테스트 모드 · 지도에서 타임캡슐을 선택한 뒤 개봉을 실행하세요. 실제 수집·필름·앨범 기록은 변경되지 않습니다.';
-    banner.style.cssText='position:fixed;z-index:100000;top:10px;left:10px;right:10px;padding:11px 14px;border:1px solid rgba(120,190,255,.65);border-radius:12px;background:rgba(5,22,45,.92);color:#eaf6ff;font:600 13px/1.5 sans-serif;text-align:center;box-shadow:0 4px 18px #0005;pointer-events:none;';
+    banner.textContent='개봉 테스트 모드 · 수집 조건과 GPS를 우회합니다. 실제 수집·앨범 기록은 저장하지 않습니다.';
+    banner.style.cssText='position:fixed;z-index:100000;top:10px;left:10px;right:10px;padding:10px 14px;border:1px solid rgba(120,190,255,.65);border-radius:12px;background:rgba(5,22,45,.92);color:#eaf6ff;font:600 13px/1.5 sans-serif;text-align:center;box-shadow:0 4px 18px #0005;pointer-events:none;';
     document.body.appendChild(banner);
   });
 }
@@ -4805,7 +4864,15 @@ async function openCapsuleAR(){
     saveCollectedCapsuleRecord(activeCapsule);
     const album=getAlbum();
     if(!album.some(item=>item.id===activeCapsule.id)){
-      album.push({id:activeCapsule.id,title:activeCapsule.title||'광명의 기억',region:activeCapsule.region||'',photoYear:activeCapsule.photoYear||'',date:new Date().toLocaleDateString(),url:photoUrl,desc:activeCapsule.desc||''});
+      album.push({
+        id:activeCapsule.id,
+        title:activeCapsule.title||'광명의 기억',
+        region:activeCapsule.region||'',
+        photoYear:activeCapsule.photoYear||'',
+        date:new Date().toLocaleDateString(),
+        url:photoUrl,
+        desc:activeCapsule.desc||''
+      });
       saveAlbum(album);
     }
     renderAllMarkers();
@@ -4819,8 +4886,7 @@ async function openCapsuleAR(){
     photoUrl:photoUrl,
     photoYear:activeCapsule.photoYear||'',
     region:activeCapsule.region||'',
-    desc:activeCapsule.desc||'',
-    test:capsuleARTestMode?'true':'false'
+    desc:activeCapsule.desc||''
   });
   frame.src='./ar/index.html?'+arQuery.toString();
   overlay.style.display='block';
