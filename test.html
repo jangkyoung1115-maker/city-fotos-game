@@ -4283,6 +4283,10 @@ function startBrightProjectGame(){
   <p id="capsule-memory-place" style="font-size:12px;color:#60758a"></p>
   <label class="memory-form-label">이 장소에 대한 나의 기억</label><textarea id="capsule-memory-text" class="form-input" rows="5" maxlength="1200" placeholder="이곳에서의 추억, 기억, 경험을 들려주세요."></textarea>
   <div id="capsule-memory-status" class="form-status">기록은 이 타임캡슐의 장소에 연결됩니다.</div>
+  <div id="capsule-memory-diagnostic" style="display:block;margin:10px 0;padding:10px;border:1px solid #48bfff;border-radius:10px;background:rgba(2,16,34,.88);color:#eaf6ff;font-size:12px;line-height:1.55">
+    <b>방명록 서버 진단</b><br><span id="capsule-memory-diagnostic-result">아직 진단하지 않았습니다. 아래 버튼으로 연결 상태를 확인할 수 있습니다.</span>
+    <div style="display:flex;gap:8px;flex-wrap:wrap;margin-top:8px"><button type="button" class="btn btn-secondary" onclick="runCapsuleMemoryDiagnostic()">서버 연결 진단</button><button type="button" class="btn btn-secondary" onclick="copyCapsuleMemoryDiagnostic()">진단 내용 복사</button></div>
+  </div>
   <button class="btn" onclick="submitCapsuleMemory()">기억 기록 남기기</button>
   <div class="memory-list-heading">이 장소에 남겨진 기억</div><div id="capsule-memory-list" class="capsule-memory-list">기록을 불러오는 중...</div>
   <button class="btn btn-secondary" onclick="closeModal('capsule-memory-modal')">닫기</button>
@@ -4524,6 +4528,36 @@ async function loadCapsuleMemoryList(capsuleId){
 }
 
 let brightCapsuleMemorySubmitting=false;
+let brightCapsuleMemoryDiagnosticLog='방명록 진단을 아직 실행하지 않았습니다.';
+function setCapsuleMemoryDiagnostic(message){
+  brightCapsuleMemoryDiagnosticLog=String(message||'');
+  const el=document.getElementById('capsule-memory-diagnostic-result');
+  if(el)el.textContent=brightCapsuleMemoryDiagnosticLog;
+}
+async function runCapsuleMemoryDiagnostic(){
+  const lines=[];
+  const authUser=(window.brightAuth&&window.brightAuth.currentUser)||null;
+  lines.push('시간: '+new Date().toLocaleString());
+  lines.push('온라인 상태: '+(navigator.onLine?'online':'offline'));
+  lines.push('Firebase 프로젝트: '+((window.firebase&&firebase.app&&firebase.app().options&&firebase.app().options.projectId)||'확인 불가'));
+  lines.push('로그인: '+(authUser?'로그인됨':'로그인 사용자 없음'));
+  lines.push('UID: '+(authUser&&authUser.uid||'없음'));
+  lines.push('닉네임: '+((window.brightAuthProfile&&window.brightAuthProfile.displayName)||authUser&&authUser.displayName||'프로필 표시명 없음'));
+  if(!authUser||!authUser.uid){lines.push('결과: Firebase Authentication 로그인 정보를 읽지 못했습니다.');setCapsuleMemoryDiagnostic(lines.join('\n'));return;}
+  try{
+    lines.push('Firestore 읽기 테스트: 시작');
+    const readPromise=db.collection('capsule_memories').limit(1).get();
+    const snap=await Promise.race([readPromise,new Promise((_,reject)=>setTimeout(()=>{const e=new Error('Firestore read timeout after 15s');e.code='bright/read-timeout';reject(e);},15000))]);
+    lines.push('Firestore 읽기 테스트: 성공 ('+snap.size+'개 문서 확인)');
+    lines.push('판단: 로그인 및 공개 컬렉션 읽기는 정상입니다. 방명록 저장 실패 시 쓰기 보안 규칙 또는 저장 요청을 확인해야 합니다.');
+  }catch(e){lines.push('Firestore 읽기 테스트: 실패');lines.push('오류 코드: '+(e.code||'없음'));lines.push('오류 메시지: '+(e.message||String(e)));lines.push('판단: 네트워크, Firestore 초기화, 또는 읽기 규칙을 확인해야 합니다.');}
+  setCapsuleMemoryDiagnostic(lines.join('\n'));
+}
+function copyCapsuleMemoryDiagnostic(){
+  const text=brightCapsuleMemoryDiagnosticLog;
+  if(navigator.clipboard&&navigator.clipboard.writeText){navigator.clipboard.writeText(text).then(()=>alert('진단 내용이 복사되었습니다.')).catch(()=>prompt('아래 내용을 복사해 보내주세요.',text));}
+  else prompt('아래 내용을 복사해 보내주세요.',text);
+}
 async function submitCapsuleMemory(){
   if(!capsuleMemoryTarget||brightCapsuleMemorySubmitting)return;
   const textEl=document.getElementById('capsule-memory-text');
@@ -4550,6 +4584,7 @@ async function submitCapsuleMemory(){
   const local=getCapsuleMemoryLocal(capsule.id);local.push(item);setCapsuleMemoryLocal(capsule.id,local);
   textEl.value='';
   status.textContent='기록을 저장했습니다. 다른 이용자와 공유하는 중입니다…';
+  setCapsuleMemoryDiagnostic('방명록 저장 요청 시작\n프로젝트: '+(firebase.app().options.projectId||'확인 불가')+'\nUID: '+authUser.uid+'\n닉네임: '+author+'\n네트워크: '+(navigator.onLine?'online':'offline')+'\n컬렉션: capsule_memories');
   const payload={capsuleId:item.capsuleId,capsuleTitle:item.capsuleTitle,region:item.region,author:item.author,text:item.text,createdAt:item.createdAt,status:'published',ownerUid:authUser.uid,authorId:authUser.uid};
   let timeoutId=null,writeTimedOut=false;
   try{
@@ -4568,10 +4603,12 @@ async function submitCapsuleMemory(){
     item.id=ref.id;item.source='cloud';
     setCapsuleMemoryLocal(capsule.id,getCapsuleMemoryLocal(capsule.id).map(x=>x.id===item.id||x.id.startsWith('local_')&&x.text===item.text&&x.createdAt===item.createdAt?item:x));
     status.textContent='저장 및 공유가 완료되었습니다.';
+    setCapsuleMemoryDiagnostic('방명록 서버 저장 성공\n시간: '+new Date().toLocaleString()+'\n프로젝트: '+(firebase.app().options.projectId||'확인 불가')+'\nUID: '+authUser.uid+'\n닉네임: '+author+'\n문서 ID: '+ref.id);
   }catch(err){
     if(timeoutId)clearTimeout(timeoutId);
     console.error('[기억 기록] 서버 저장 실패:',err, 'code:',err&&err.code);
     const code=err&&err.code||'';
+    setCapsuleMemoryDiagnostic('방명록 서버 저장 실패\n시간: '+new Date().toLocaleString()+'\n프로젝트: '+(firebase.app().options.projectId||'확인 불가')+'\nUID: '+authUser.uid+'\n닉네임: '+author+'\n온라인: '+(navigator.onLine?'online':'offline')+'\n오류 코드: '+(code||'없음')+'\n오류 메시지: '+String(err&&err.message||'상세 오류 없음')+'\n전송 필드: '+Object.keys(payload).join(', ')+'\n컬렉션: capsule_memories');
     if(code==='bright/timeout')status.textContent='이 기기에는 저장했습니다. 서버 응답이 12초 안에 오지 않았습니다. 실제 저장 여부가 불확실하니 잠시 후 다른 기기에서 확인해 주세요. 중복 기록을 막기 위해 바로 다시 제출하지 않는 것이 좋습니다.';
     else if(code==='permission-denied')status.textContent='이 기기에는 저장했습니다. 서버가 공유 기록을 거부했습니다(권한 오류). Firebase의 capsule_memories 쓰기 보안 규칙에서 로그인 사용자와 uid 일치 조건을 확인해야 합니다.';
     else if(code==='unauthenticated')status.textContent='이 기기에는 저장했습니다. 로그인 인증이 만료되어 서버 공유에 실패했습니다. 다시 로그인해 주세요.';
