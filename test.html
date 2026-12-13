@@ -1466,7 +1466,7 @@ html body #project-intro .mobile-title-copy p{
 <!-- 빛나고 밝은 프로젝트 시작 화면: 사용자가 제공한 원본 GIF 그대로 사용 -->
 <div id="project-intro" aria-label="빛나고 밝은 프로젝트 인트로">
   <img id="project-intro-gif" class="intro-video" alt="빛나고 밝은 도시의 탄생 인트로 애니메이션"
-       src="bright_and_shining_intro_final_text_timing_refined.gif">
+       src="bright_and_shining_intro_final_text_timing_refined.gif" loading="eager" decoding="async" fetchpriority="high">
   
   <button class="project-start-hotspot" type="button" onclick="startBrightProject()" aria-label="시작하기">
     <span class="start-arrow">▶</span><span>시작하기</span><small>ENTER</small>
@@ -4226,29 +4226,56 @@ function startBrightProjectGame(){
 <script id="final-sequence-one-shot-controller">
 (function(){
   const PLAY_ONCE_MS = 3890;
+  let started = false;
+  let revealTimer = null;
+
   function playOnce(){
+    // The original startup callback may run again at DOMContentLoaded.
+    // Start the intro only once so the GIF is never reset or downloaded twice.
+    if(started) return;
     const intro=document.getElementById('project-intro');
     const title=document.getElementById('project-title-screen');
     const img=document.getElementById('project-intro-gif');
     if(!intro || !img) return;
+    started = true;
+
     if(title){title.style.display='none';title.setAttribute('aria-hidden','true');}
     intro.style.display='flex';
     intro.setAttribute('aria-hidden','false');
     intro.classList.remove('intro-title-revealed');
-    window.clearTimeout(window.__brightIntroTimer);
-    // Restart from frame one; the GIF itself has no loop extension.
-    const src=img.getAttribute('src');
-    img.src='';
-    void img.offsetWidth;
-    img.src=src;
-    window.__brightIntroTimer=window.setTimeout(function(){
-      // At this point the one-shot GIF has ended and its final title frame is frozen.
-      intro.classList.add('intro-title-revealed');
-    }, PLAY_ONCE_MS);
+    img.loading='eager';
+    img.decoding='async';
+    img.setAttribute('fetchpriority','high');
+    img.style.visibility='visible';
+
+    const reveal = function(){
+      window.clearTimeout(revealTimer);
+      // Preserve the existing one-shot GIF and reveal timing; do not touch img.src.
+      revealTimer=window.setTimeout(function(){
+        intro.classList.add('intro-title-revealed');
+      }, PLAY_ONCE_MS);
+      window.__brightIntroTimer=revealTimer;
+    };
+
+    // Start the title timer only after the browser has the image available.
+    // If it is already loaded, proceed immediately. Otherwise wait for load/error.
+    if(img.complete && img.naturalWidth > 0){
+      reveal();
+    }else{
+      const onReady=function(){
+        img.removeEventListener('load',onReady);
+        img.removeEventListener('error',onReady);
+        reveal();
+      };
+      img.addEventListener('load',onReady,{once:true});
+      img.addEventListener('error',onReady,{once:true});
+    }
   }
-  // The page's original DOMContentLoaded handler invokes this once.
-  // Do not register a second automatic start here.
+
   window.playProjectIntro = playOnce;
+  // Run as soon as this controller is parsed instead of waiting for all
+  // DOMContentLoaded handlers and unrelated startup work.
+  playOnce();
 })();
 </script>
 
