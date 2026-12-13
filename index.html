@@ -2934,20 +2934,38 @@ window.addEventListener('DOMContentLoaded',()=>{playProjectIntro();});
                     marker.bindPopup("미발견 필름 조각");
                 }
                 
+                marker._brightFilmActionPending = false;
                 marker.on('click', function() {
+                    if (marker._brightFilmActionPending) return;
                     if (isAdminMode) {
-                        if (confirm("🗑️ 이 필름 조각을 삭제하시겠습니까?")) {
-                            db.collection("admin_films").doc(film.id).delete();
-                        }
+                        if (!confirm("🗑️ 이 필름 조각을 삭제하시겠습니까?")) return;
+                        marker._brightFilmActionPending = true;
+                        db.collection("admin_films").doc(film.id).delete().then(function() {
+                            if (markersGroup.hasLayer(marker)) markersGroup.removeLayer(marker);
+                            delete filmMarkers[film.id];
+                        }).catch(function(err) {
+                            marker._brightFilmActionPending = false;
+                            console.error('[필름 조각 삭제 실패]', film.id, err);
+                            alert('필름 조각을 서버에서 삭제하지 못했습니다. 인터넷 연결을 확인해 주세요.');
+                        });
                     } else {
                         let dist = getDistanceFromLatLonInMeters(currentLat, currentLon, film.lat, film.lon);
-                        if (dist <= 40) {
-                            collectFilmFragment(1);
-                            alert("💎 크리스털 필름 파편 1개를 수집했습니다!");
-                            db.collection("admin_films").doc(film.id).delete();
-                        } else {
+                        if (dist > 40) {
                             alert("너무 멀리 있습니다! 필름 조각 가까이 다가가세요. (40m 이내)");
+                            return;
                         }
+                        marker._brightFilmActionPending = true;
+                        // 서버에서 원본 필름 문서 삭제가 확인된 뒤에만 자원을 지급하고 지도에서 제거합니다.
+                        db.collection("admin_films").doc(film.id).delete().then(function() {
+                            collectFilmFragment(1);
+                            if (markersGroup.hasLayer(marker)) markersGroup.removeLayer(marker);
+                            delete filmMarkers[film.id];
+                            alert("💎 크리스털 필름 파편 1개를 수집했습니다!");
+                        }).catch(function(err) {
+                            marker._brightFilmActionPending = false;
+                            console.error('[필름 조각 수집/삭제 실패]', film.id, err);
+                            alert('필름 조각을 서버에서 처리하지 못했습니다. 획득 처리는 완료되지 않았습니다. 잠시 후 다시 시도해 주세요.');
+                        });
                     }
                 });
 
