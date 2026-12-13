@@ -4281,7 +4281,6 @@ function startBrightProjectGame(){
 <div id="capsule-memory-modal" class="modal" style="max-width:480px;max-height:82vh;overflow:auto;z-index:10030">
   <h3 id="capsule-memory-title">이 장소에 기억 남기기</h3>
   <p id="capsule-memory-place" style="font-size:12px;color:#60758a"></p>
-  <label class="memory-form-label">표시 이름 (선택)</label><input id="capsule-memory-author" class="form-input" maxlength="30" placeholder="예: 광명 시민">
   <label class="memory-form-label">이 장소에 대한 나의 기억</label><textarea id="capsule-memory-text" class="form-input" rows="5" maxlength="1200" placeholder="이곳에서의 추억, 기억, 경험을 들려주세요."></textarea>
   <div id="capsule-memory-status" class="form-status">기록은 이 타임캡슐의 장소에 연결됩니다.</div>
   <button class="btn" onclick="submitCapsuleMemory()">기억 기록 남기기</button>
@@ -4479,7 +4478,6 @@ function openCapsuleMemoryPanel(){
   capsuleMemoryTarget=capsule;
   document.getElementById('capsule-memory-title').textContent='이 장소의 기억 기록';
   document.getElementById('capsule-memory-place').textContent=(capsule.title||'타임캡슐')+' · '+(capsule.region||'광명시');
-  document.getElementById('capsule-memory-author').value='';
   document.getElementById('capsule-memory-text').value='';
   document.getElementById('capsule-memory-status').textContent='참여자들이 이 장소에 남긴 기록을 실시간으로 보여줍니다.';
   document.getElementById('capsule-memory-modal').style.display='block';
@@ -4529,7 +4527,6 @@ let brightCapsuleMemorySubmitting=false;
 async function submitCapsuleMemory(){
   if(!capsuleMemoryTarget||brightCapsuleMemorySubmitting)return;
   const textEl=document.getElementById('capsule-memory-text');
-  const authorEl=document.getElementById('capsule-memory-author');
   const status=document.getElementById('capsule-memory-status');
   const submitButton=document.querySelector('#capsule-memory-modal button[onclick="submitCapsuleMemory()"]');
   const textValue=textEl.value.trim();
@@ -4546,7 +4543,8 @@ async function submitCapsuleMemory(){
     if(window.brightAuth&&typeof window.brightAuth.open==='function')window.brightAuth.open();
     return;
   }
-  const author=(authorEl.value.trim()||authUser.displayName||'참여자').slice(0,30);
+  const profile=window.brightAuthProfile||null;
+  const author=String((profile&&profile.displayName)||authUser.displayName||((authUser.email||'').split('@')[0])||'참여자').trim().slice(0,30);
   const item={id:'local_'+Date.now()+'_'+Math.random().toString(36).slice(2,7),capsuleId:capsule.id,capsuleTitle:capsule.title||'',region:capsule.region||'',author,text:textValue,createdAt:new Date().toISOString(),status:'published',uid:authUser.uid};
   // 인증된 작성자의 기록만 기존 방식대로 먼저 이 기기에 보관합니다.
   const local=getCapsuleMemoryLocal(capsule.id);local.push(item);setCapsuleMemoryLocal(capsule.id,local);
@@ -5078,6 +5076,7 @@ window.addEventListener('DOMContentLoaded',()=>{
  async function finishSignIn(user,nickname){
   try{
    const profile=await saveProfile(user,nickname);
+   window.brightAuthProfile=profile;
    $('bright-auth-user-name').textContent=profile.displayName;
    $('bright-auth-user-email').textContent=profile.email;
    $('bright-auth-nickname-edit').value=profile.displayName;
@@ -5106,6 +5105,7 @@ window.addEventListener('DOMContentLoaded',()=>{
     uid:user.uid,email:user.email||'',displayName:nickname,photoURL:user.photoURL||'',
     updatedAt:firebase.firestore.FieldValue.serverTimestamp()
    },{merge:true});
+   window.brightAuthProfile={...(window.brightAuthProfile||{}),uid:user.uid,displayName:nickname};
    $('bright-auth-user-name').textContent=nickname;
    label.textContent=nickname;
    status('닉네임이 저장되었습니다. 다음 로그인에도 유지됩니다.');
@@ -5210,7 +5210,7 @@ window.addEventListener('DOMContentLoaded',()=>{
    try{await loadFilmProgressForUser(user);await loadCapsuleProgressForUser(user);if(typeof renderAllMarkers==='function')renderAllMarkers();if(typeof updateProjectProgressUI==='function')updateProjectProgressUI();status('로그인 및 필름·타임캡슐 기록을 불러왔습니다.');}
    catch(e){console.error('[Bright Progress] 계정 기록 불러오기 실패:',e);status('로그인은 되었지만 필름 기록을 불러오지 못했습니다. Firestore 규칙을 확인해 주세요.');}
   }
-  else{window.brightMonumentTestAccess=false;if(typeof window.setBrightAdminMode==='function')window.setBrightAdminMode(false);account.classList.remove('is-signed-in');label.textContent='로그인';$('bright-auth-form').style.display='block';$('bright-auth-user').style.display='none';}
+  else{window.brightAuthProfile=null;window.brightMonumentTestAccess=false;if(typeof window.setBrightAdminMode==='function')window.setBrightAdminMode(false);account.classList.remove('is-signed-in');label.textContent='로그인';$('bright-auth-form').style.display='block';$('bright-auth-user').style.display='none';}
  });
  window.brightAuth={get currentUser(){return auth.currentUser;},open,signOut:()=>auth.signOut()};
 })();
