@@ -2495,9 +2495,11 @@ window.addEventListener('DOMContentLoaded',()=>{playProjectIntro();});
         var capsuleMarkers = {};
         var filmMarkers = {};
         // 로그인 계정별 획득 필름 ID를 보관합니다. 공용 admin_films 문서는 유저가 삭제하지 않습니다.
+        // 계정별 획득 기록이 완전히 로드되기 전에는 공용 필름을 숨기지 않습니다.
         let collectedFilmIds = new Set();
         let collectedFilmIdsOwnerUid = null;
         let filmCollectionLoadToken = 0;
+        let collectedFilmIdsReady = false;
         var tempPickMarker = null;
 
         // 줌 18을 최대 확대, 줌 14부터 숫자 마커로 전환합니다.
@@ -2922,13 +2924,19 @@ window.addEventListener('DOMContentLoaded',()=>{playProjectIntro();});
             });
 
             // 2. 필름 조각 렌더링
+            let hiddenCollectedFilmCount = 0;
+            let invalidFilmCoordinateCount = 0;
             cachedFilms.forEach(film => {
-                // 관리자에게는 전체 필름을 보여주고, 일반 유저에게는 본인이 획득한 필름을 숨깁니다.
-                if (!isAdminMode && collectedFilmIdsOwnerUid && collectedFilmIds.has(String(film.id))) return;
+                // 현재 로그인 계정의 획득 기록 로딩이 완료된 경우에만 본인 획득 필름을 숨깁니다.
+                if (!isAdminMode && collectedFilmIdsReady && collectedFilmIdsOwnerUid && collectedFilmIds.has(String(film.id))) {
+                    hiddenCollectedFilmCount++;
+                    return;
+                }
                 const filmLat = Number(film.lat ?? film.latitude);
                 const filmLon = Number(film.lon ?? film.lng ?? film.longitude);
                 if (!Number.isFinite(filmLat) || !Number.isFinite(filmLon) ||
                     filmLat < -90 || filmLat > 90 || filmLon < -180 || filmLon > 180) {
+                    invalidFilmCoordinateCount++;
                     console.warn('좌표가 올바르지 않아 필름 마커를 건너뜁니다:', film.id, film.lat, film.lon);
                     return;
                 }
@@ -3025,6 +3033,17 @@ window.addEventListener('DOMContentLoaded',()=>{playProjectIntro();});
 
                 filmMarkers[film.id] = marker;
                 markersGroup.addLayer(marker);
+            });
+            console.info('[필름 지도 진단]', {
+                mode: isAdminMode ? 'admin' : 'user',
+                firebaseProject: firebase.app().options.projectId,
+                loginUid: window.brightAuth && window.brightAuth.currentUser ? window.brightAuth.currentUser.uid : null,
+                firestoreAdminFilmsReceived: cachedFilms.length,
+                hiddenAsCollected: hiddenCollectedFilmCount,
+                invalidCoordinates: invalidFilmCoordinateCount,
+                renderedFilmMarkers: Object.keys(filmMarkers).length,
+                collectedRecordsReady: collectedFilmIdsReady,
+                collectedRecordsOwnerUid: collectedFilmIdsOwnerUid
             });
             // 디버그 테스트: Firestore에 실제 데이터가 없어도 오브제 표시 여부를 확인할 수 있도록
             // URL에 ?debug=films 가 있을 때만 임시 테스트 마커를 지도 중심 부근에 표시합니다.
@@ -5269,10 +5288,22 @@ window.addEventListener('DOMContentLoaded',()=>{
  };
  async function loadCollectedFilmIdsForUser(user){
   const token=++filmCollectionLoadToken;
-  collectedFilmIdsOwnerUid=user.uid;
+  collectedFilmIdsReady=false;
+  collectedFilmIdsOwnerUid=null;
+  collectedFilmIds=new Set();
   const snapshot=await store.collection('users').doc(user.uid).collection('collected_films').get();
   if(token!==filmCollectionLoadToken || !auth.currentUser || auth.currentUser.uid!==user.uid)return;
-  collectedFilmIds=new Set(snapshot.docs.map(doc=>String(doc.id)));
+  // 현재 계정 UID와 필름 ID가 모두 일치하는 정상 획득 기록만 지도 필터에 사용합니다.
+  const validIds=[];
+  snapshot.docs.forEach(doc=>{
+   const data=doc.data()||{};
+   if(String(data.uid||'')===String(user.uid) && String(data.filmId||'')===String(doc.id)) validIds.push(String(data.filmId));
+   else console.warn('[필름 획득 기록] UID/filmId 불일치 기록은 숨김 필터에서 제외:',{docId:doc.id,uid:data.uid,filmId:data.filmId,currentUid:user.uid});
+  });
+  collectedFilmIds=new Set(validIds);
+  collectedFilmIdsOwnerUid=user.uid;
+  collectedFilmIdsReady=true;
+  console.info('[필름 획득 기록] 계정별 기록 로드 완료',{uid:user.uid,totalDocuments:snapshot.size,validFilmIds:validIds.length});
   if(typeof renderAllMarkers==='function')renderAllMarkers();
  }
 
@@ -5294,7 +5325,7 @@ window.addEventListener('DOMContentLoaded',()=>{
     status('로그인은 되었지만 계정 기록을 불러오지 못했습니다. 오류 코드: '+(e&&e.code?e.code:'unknown')+' / '+(e&&e.message?e.message:String(e)));
    }
   }
-  else{filmCollectionLoadToken++;collectedFilmIds=new Set();collectedFilmIdsOwnerUid=null;if(typeof renderAllMarkers==='function')renderAllMarkers();window.brightMonumentTestAccess=false;if(typeof window.setBrightAdminMode==='function')window.setBrightAdminMode(false);account.classList.remove('is-signed-in');label.textContent='로그인';$('bright-auth-form').style.display='block';$('bright-auth-user').style.display='none';}
+  else{filmCollectionLoadToken++;collectedFilmIds=new Set();collectedFilmIdsOwnerUid=null;collectedFilmIdsReady=false;if(typeof renderAllMarkers==='function')renderAllMarkers();window.brightMonumentTestAccess=false;if(typeof window.setBrightAdminMode==='function')window.setBrightAdminMode(false);account.classList.remove('is-signed-in');label.textContent='로그인';$('bright-auth-form').style.display='block';$('bright-auth-user').style.display='none';}
  });
  window.brightAuth={get currentUser(){return auth.currentUser;},open,signOut:()=>auth.signOut()};
 })();
