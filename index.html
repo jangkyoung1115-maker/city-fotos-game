@@ -2982,8 +2982,26 @@ window.addEventListener('DOMContentLoaded',()=>{playProjectIntro();});
                         collectFilmFragment(1);
                         alert("💎 크리스털 필름 파편 1개를 수집했습니다!");
                     } catch (error) {
-                        console.error('[필름 획득] 저장 실패:', error);
-                        alert('필름 획득 기록을 저장하지 못했습니다. 네트워크와 Firestore 보안 규칙을 확인해 주세요. 필름 수량은 변경되지 않았습니다.');
+                        const errorCode = (error && error.code) ? String(error.code) : 'unknown';
+                        const errorMessage = (error && error.message) ? String(error.message) : String(error);
+                        const projectId = (firebase && firebase.app && firebase.app().options)
+                            ? (firebase.app().options.projectId || '확인 불가') : '확인 불가';
+                        console.error('[필름 획득] Firestore 저장 실패 상세:', {
+                            code: errorCode,
+                            message: errorMessage,
+                            projectId,
+                            uid: user.uid,
+                            documentPath: `users/${user.uid}/collected_films/${String(film.id)}`,
+                            filmId: String(film.id),
+                            error
+                        });
+                        alert(
+                            '필름 획득 기록 저장 실패\n\n' +
+                            '오류 코드: ' + errorCode + '\n' +
+                            'Firebase 프로젝트: ' + projectId + '\n' +
+                            '상세 내용: ' + errorMessage + '\n\n' +
+                            '필름 수량은 변경되지 않았습니다. 오류 코드와 상세 내용을 알려주세요.'
+                        );
                     } finally {
                         marker._collecting = false;
                     }
@@ -5248,7 +5266,13 @@ window.addEventListener('DOMContentLoaded',()=>{
    account.classList.add('is-signed-in');label.textContent=user.displayName||user.email||'로그인됨';$('bright-auth-form').style.display='none';$('bright-auth-user').style.display='block';$('bright-auth-user-name').textContent=user.displayName||'참여자';$('bright-auth-user-email').textContent=user.email||'';
    await finishSignIn(user);
    try{await loadFilmProgressForUser(user);await loadCollectedFilmIdsForUser(user);await loadCapsuleProgressForUser(user);status('로그인 및 필름·타임캡슐 기록을 불러왔습니다.');}
-   catch(e){console.error('[Bright Progress] 계정 기록 불러오기 실패:',e);status('로그인은 되었지만 필름 기록을 불러오지 못했습니다. Firestore 규칙을 확인해 주세요.');}
+   catch(e){
+    console.error('[Bright Progress] 계정 기록 불러오기 실패 상세:',{
+     code:e&&e.code?e.code:'unknown',message:e&&e.message?e.message:String(e),
+     projectId:firebase.app().options.projectId,uid:user.uid,error:e
+    });
+    status('로그인은 되었지만 계정 기록을 불러오지 못했습니다. 오류 코드: '+(e&&e.code?e.code:'unknown')+' / '+(e&&e.message?e.message:String(e)));
+   }
   }
   else{filmCollectionLoadToken++;collectedFilmIds=new Set();collectedFilmIdsOwnerUid=null;if(typeof renderAllMarkers==='function')renderAllMarkers();window.brightMonumentTestAccess=false;if(typeof window.setBrightAdminMode==='function')window.setBrightAdminMode(false);account.classList.remove('is-signed-in');label.textContent='로그인';$('bright-auth-form').style.display='block';$('bright-auth-user').style.display='none';}
  });
