@@ -4550,7 +4550,7 @@ async function submitCapsuleMemory(){
   const local=getCapsuleMemoryLocal(capsule.id);local.push(item);setCapsuleMemoryLocal(capsule.id,local);
   textEl.value='';
   status.textContent='기록을 저장했습니다. 다른 이용자와 공유하는 중입니다…';
-  const payload={capsuleId:item.capsuleId,capsuleTitle:item.capsuleTitle,region:item.region,author:item.author,text:item.text,createdAt:item.createdAt,status:'published',uid:authUser.uid};
+  const payload={capsuleId:item.capsuleId,capsuleTitle:item.capsuleTitle,region:item.region,author:item.author,text:item.text,createdAt:item.createdAt,status:'published',ownerUid:authUser.uid,authorId:authUser.uid};
   let timeoutId=null,writeTimedOut=false;
   try{
     const writePromise=db.collection('capsule_memories').add(payload);
@@ -4576,7 +4576,7 @@ async function submitCapsuleMemory(){
     else if(code==='permission-denied')status.textContent='이 기기에는 저장했습니다. 서버가 공유 기록을 거부했습니다(권한 오류). Firebase의 capsule_memories 쓰기 보안 규칙에서 로그인 사용자와 uid 일치 조건을 확인해야 합니다.';
     else if(code==='unauthenticated')status.textContent='이 기기에는 저장했습니다. 로그인 인증이 만료되어 서버 공유에 실패했습니다. 다시 로그인해 주세요.';
     else if(code==='unavailable'||code==='deadline-exceeded')status.textContent='이 기기에는 저장했습니다. Firebase 서버에 연결할 수 없습니다. 인터넷 연결을 확인한 뒤 잠시 후 확인해 주세요.';
-    else status.textContent='이 기기에는 저장했습니다. 서버 공유에 실패했습니다: '+(code||'원인 코드 없음')+'. 개발자 콘솔의 [기억 기록] 오류를 확인해야 합니다.';
+    else status.textContent='이 기기에는 저장했습니다. 서버 공유에 실패했습니다. 오류 코드: '+(code||'확인되지 않음')+' / 내용: '+String(err&&err.message||'상세 오류 없음')+'. 이 문구를 그대로 전달해 주세요.';
   }
   await loadCapsuleMemoryList(capsule.id);
   brightCapsuleMemorySubmitting=false;if(submitButton)submitButton.disabled=false;
