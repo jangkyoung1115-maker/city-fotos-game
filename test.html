@@ -1773,8 +1773,8 @@ window.addEventListener('DOMContentLoaded',()=>{playProjectIntro();});
         let brightMonumentSelectedLon = null;
 
 
-        const visualTestMode = new URLSearchParams(window.location.search).get('test') === 'true';
-        // 테스트 모드는 ?test=true 로 활성화합니다. 실제 수집/앨범/재화 기록은 변경하지 않습니다.
+        const visualTestMode = true;
+        // 테스트 전용 파일: AR 개봉 테스트 모드를 항상 활성화합니다. 실제 수집/앨범/재화 기록은 변경하지 않습니다.
         const capsuleARTestMode = visualTestMode;
         window.brightCapsuleARTestMode = capsuleARTestMode;
 
@@ -4525,25 +4525,63 @@ async function loadCapsuleMemoryList(capsuleId){
   }catch(err){console.warn('[기억 기록] 공개 기록 읽기 실패:',err);}
 }
 
+let brightCapsuleMemorySubmitting=false;
 async function submitCapsuleMemory(){
-  if(!capsuleMemoryTarget)return;
-  const textValue=document.getElementById('capsule-memory-text').value.trim();
+  if(!capsuleMemoryTarget||brightCapsuleMemorySubmitting)return;
+  const textEl=document.getElementById('capsule-memory-text');
+  const authorEl=document.getElementById('capsule-memory-author');
+  const status=document.getElementById('capsule-memory-status');
+  const submitButton=document.querySelector('#capsule-memory-modal button[onclick="submitCapsuleMemory()"]');
+  const textValue=textEl.value.trim();
   if(!textValue){alert('기억이나 추억을 입력해 주세요.');return;}
+  brightCapsuleMemorySubmitting=true;
+  if(submitButton)submitButton.disabled=true;
   const capsule=capsuleMemoryTarget;
-  const item={id:'local_'+Date.now()+'_'+Math.random().toString(36).slice(2,7),capsuleId:capsule.id,capsuleTitle:capsule.title||'',region:capsule.region||'',author:document.getElementById('capsule-memory-author').value.trim()||'익명의 참여자',text:textValue,createdAt:new Date().toISOString(),status:'published'};
+  const authUser=(window.brightAuth&&window.brightAuth.currentUser)||null;
+  // 타임캡슐 개봉자는 로그인 사용자이므로 방명록도 인증된 계정으로만 작성합니다.
+  // 인증 정보가 확인되지 않으면 로컬/서버 어느 쪽에도 기록하지 않습니다.
+  if(!authUser||!authUser.uid){
+    status.textContent='로그인 상태를 확인할 수 없습니다. 다시 로그인한 뒤 방명록을 작성해 주세요.';
+    brightCapsuleMemorySubmitting=false;if(submitButton)submitButton.disabled=false;
+    if(window.brightAuth&&typeof window.brightAuth.open==='function')window.brightAuth.open();
+    return;
+  }
+  const author=(authorEl.value.trim()||authUser.displayName||'참여자').slice(0,30);
+  const item={id:'local_'+Date.now()+'_'+Math.random().toString(36).slice(2,7),capsuleId:capsule.id,capsuleTitle:capsule.title||'',region:capsule.region||'',author,text:textValue,createdAt:new Date().toISOString(),status:'published',uid:authUser.uid};
+  // 인증된 작성자의 기록만 기존 방식대로 먼저 이 기기에 보관합니다.
   const local=getCapsuleMemoryLocal(capsule.id);local.push(item);setCapsuleMemoryLocal(capsule.id,local);
-  const status=document.getElementById('capsule-memory-status');status.textContent='기록을 저장했습니다. 다른 이용자와 공유하려고 서버에도 전송합니다.';
+  textEl.value='';
+  status.textContent='기록을 저장했습니다. 다른 이용자와 공유하는 중입니다…';
+  const payload={capsuleId:item.capsuleId,capsuleTitle:item.capsuleTitle,region:item.region,author:item.author,text:item.text,createdAt:item.createdAt,status:'published',uid:authUser.uid};
+  let timeoutId=null,writeTimedOut=false;
   try{
-    const payload={capsuleId:item.capsuleId,capsuleTitle:item.capsuleTitle,region:item.region,author:item.author,text:item.text,createdAt:item.createdAt,status:'published'};
-    const ref=await db.collection('capsule_memories').add(payload);
-    item.id=ref.id;item.source='cloud';setCapsuleMemoryLocal(capsule.id,local.map(x=>x.id.startsWith('local_')&&x.text===item.text&&x.createdAt===item.createdAt?item:x));
+    const writePromise=db.collection('capsule_memories').add(payload);
+    // 제한 시간을 넘긴 뒤에도 Firestore 쓰기가 늦게 완료될 수 있으므로,
+    // 완료 시 로컬 임시 항목을 서버 문서 ID로 교체해 중복 표시를 막습니다.
+    writePromise.then(ref=>{
+      item.id=ref.id;item.source='cloud';
+      const current=getCapsuleMemoryLocal(capsule.id);
+      setCapsuleMemoryLocal(capsule.id,current.map(x=>x.id===item.id||x.id.startsWith('local_')&&x.text===item.text&&x.createdAt===item.createdAt?item:x));
+      if(writeTimedOut&&status&&status.textContent.includes('응답이 12초'))status.textContent='서버 저장이 늦게 완료되어 공유 기록을 확인했습니다.';
+    }).catch(()=>{});
+    const timeoutPromise=new Promise((_,reject)=>{timeoutId=setTimeout(()=>{writeTimedOut=true;const e=new Error('방명록 서버 응답 시간 초과');e.code='bright/timeout';reject(e);},12000);});
+    const ref=await Promise.race([writePromise,timeoutPromise]);
+    clearTimeout(timeoutId);
+    item.id=ref.id;item.source='cloud';
+    setCapsuleMemoryLocal(capsule.id,getCapsuleMemoryLocal(capsule.id).map(x=>x.id===item.id||x.id.startsWith('local_')&&x.text===item.text&&x.createdAt===item.createdAt?item:x));
     status.textContent='저장 및 공유가 완료되었습니다.';
   }catch(err){
-    console.error('[기억 기록] 서버 저장 실패:',err);
-    status.textContent='이 기기에는 저장했습니다. 다만 Firebase 보안 규칙 또는 연결 문제로 다른 이용자와의 공유는 아직 되지 않았습니다.';
+    if(timeoutId)clearTimeout(timeoutId);
+    console.error('[기억 기록] 서버 저장 실패:',err, 'code:',err&&err.code);
+    const code=err&&err.code||'';
+    if(code==='bright/timeout')status.textContent='이 기기에는 저장했습니다. 서버 응답이 12초 안에 오지 않았습니다. 실제 저장 여부가 불확실하니 잠시 후 다른 기기에서 확인해 주세요. 중복 기록을 막기 위해 바로 다시 제출하지 않는 것이 좋습니다.';
+    else if(code==='permission-denied')status.textContent='이 기기에는 저장했습니다. 서버가 공유 기록을 거부했습니다(권한 오류). Firebase의 capsule_memories 쓰기 보안 규칙에서 로그인 사용자와 uid 일치 조건을 확인해야 합니다.';
+    else if(code==='unauthenticated')status.textContent='이 기기에는 저장했습니다. 로그인 인증이 만료되어 서버 공유에 실패했습니다. 다시 로그인해 주세요.';
+    else if(code==='unavailable'||code==='deadline-exceeded')status.textContent='이 기기에는 저장했습니다. Firebase 서버에 연결할 수 없습니다. 인터넷 연결을 확인한 뒤 잠시 후 확인해 주세요.';
+    else status.textContent='이 기기에는 저장했습니다. 서버 공유에 실패했습니다: '+(code||'원인 코드 없음')+'. 개발자 콘솔의 [기억 기록] 오류를 확인해야 합니다.';
   }
-  document.getElementById('capsule-memory-text').value='';
   await loadCapsuleMemoryList(capsule.id);
+  brightCapsuleMemorySubmitting=false;if(submitButton)submitButton.disabled=false;
 }
 
 let brightAdminMonumentEntry=false;
