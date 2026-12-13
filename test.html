@@ -22,7 +22,37 @@
         #bright-locate-user:active{transform:scale(.95)}
         @media(max-width:600px){#bright-locate-user{right:10px;bottom:89px;width:27px;height:27px}}
         
-        /* 테스트 전용 시각효과 패널 제거 */
+        /* 상단 UI 패널 */
+        #visual-test-panel {
+            display:none; position:absolute; z-index:1500; top:16px; left:16px;
+            width:220px; padding:12px; border-radius:14px;
+            color:#edf8ff; background:rgba(5,20,43,.92);
+            border:1px solid rgba(83,213,255,.65);
+            box-shadow:0 8px 26px rgba(0,0,0,.32);
+            backdrop-filter:blur(10px); -webkit-backdrop-filter:blur(10px);
+            box-sizing:border-box;
+        }
+        #visual-test-panel .visual-test-title {
+            font-size:12px; font-weight:800; margin-bottom:8px;
+            display:flex; justify-content:space-between; align-items:center;
+        }
+        #visual-test-panel .visual-test-title span {
+            color:#83eaff; font-size:9px; letter-spacing:1px;
+        }
+        #visual-test-panel button {
+            display:block; width:100%; margin:6px 0; padding:9px 8px;
+            border:1px solid rgba(100,208,255,.55); border-radius:9px;
+            background:linear-gradient(135deg,#173f70,#37347c);
+            color:#fff; font-size:11px; font-weight:700; cursor:pointer;
+        }
+        #visual-test-panel button:hover { filter:brightness(1.18); }
+        #visual-test-panel .visual-test-note {
+            margin-top:7px; color:#a9c6dc; font-size:9px; line-height:1.4;
+        }
+        @media (max-width:600px) {
+            #visual-test-panel { top:10px; left:10px; width:190px; padding:9px; }
+            #visual-test-panel button { font-size:10px; padding:8px 6px; }
+        }
         .top-panel {
             position: absolute; top: 20px; left: 50%; transform: translateX(-50%);
             background: rgba(255, 255, 255, 0.95); padding: 10px 18px; border-radius: 22px;
@@ -755,7 +785,7 @@
 .archive-record-date small{display:block;font-size:11px}
 #archive-record-desc{font-size:clamp(13px,3.3vw,16px);line-height:1.75;white-space:pre-wrap;margin:12px 0 30px}
 .archive-record-foot{position:absolute;bottom:0;left:0;font-size:9px;font-style:italic;letter-spacing:.04em;color:#856b49}
-#archive-record-back h2{font-size:clamp(17px,4.2vw,22px);font-weight:500;margin:10px 0 8px;border-bottom:1px solid #a88b62;padding-bottom:9px}
+#archive-record-guestbook h2{font-size:clamp(17px,4.2vw,22px);font-weight:500;margin:10px 0 8px;border-bottom:1px solid #a88b62;padding-bottom:9px}
 .archive-record-intro{font-size:12px;line-height:1.6;margin:0 0 12px;color:#715b3e}
 .archive-record-memory-list{max-height:48vh;overflow:auto;font-size:13px;line-height:1.65}
 .archive-record-memory-list .capsule-memory-item{padding:9px 0;border-bottom:1px solid rgba(120,88,50,.25);color:#382918}
@@ -1481,6 +1511,13 @@ html body #project-intro .mobile-title-copy p{
     <div id="film-data-diagnostic" style="display:none;position:fixed;z-index:2147483647;left:12px;top:88px;max-width:calc(100vw - 24px);padding:12px 15px;border:2px solid #55dcff;border-radius:12px;background:rgba(5,15,35,.97);color:#fff;font: bold 13px/1.65 sans-serif;box-shadow:0 4px 20px #0008;pointer-events:none;white-space:pre-line"></div>
 
     <!-- 테스트 모드: URL에 ?test=true 를 붙였을 때만 표시됩니다. 자원/도감/Firebase 데이터는 변경하지 않습니다. -->
+    <div id="visual-test-panel" aria-label="시각 효과 테스트">
+        <div class="visual-test-title">시각 효과 테스트 <span>TEST</span></div>
+        <button type="button" onclick="previewCapsuleOpening()">LV.1 타임캡슐 개방</button>
+        <button type="button" onclick="previewLv2Dissolve()">LV.2 패널 소멸 · 기억 공개</button>
+        <div class="visual-test-note">미리보기 전용 · 실제 수집 수량과 Firebase 데이터는 변경되지 않습니다.</div>
+    </div>
+
     <!-- 상단 상태바 -->
     <div class="top-panel">
         <span>✧ 필름 조각 <span id="fragment-count" class="fragment-badge">0</span>/10</span>
@@ -1655,15 +1692,30 @@ function showProjectTitle(){
 function playProjectIntro(){
   const intro=document.getElementById('project-intro');
   const title=document.getElementById('project-title-screen');
+  const gif=document.getElementById('project-intro-gif');
   if(title) title.style.display='none';
   if(intro){
     intro.style.display='flex';
     intro.classList.remove('intro-title-revealed');
   }
-  // GIF is single-play (9 frames, total 4,320 ms); do not clear/reassign src,
-  // which caused the brief flash on mobile browsers.
   window.clearTimeout(window.__brightIntroTimer);
-  window.__brightIntroTimer=window.setTimeout(showProjectTitle,4320);
+  // 브라우저 캐시에 남은 GIF가 중간 프레임부터 재생되는 현상을 막기 위해
+  // 매 진입마다 새 URL로 GIF를 다시 불러오고, 로드 완료 후 동일한 시간에 제목을 노출합니다.
+  if(gif){
+    const base=gif.getAttribute('data-original-src')||gif.getAttribute('src').split('?')[0];
+    gif.setAttribute('data-original-src',base);
+    gif.onload=()=>{
+      window.clearTimeout(window.__brightIntroTimer);
+      window.__brightIntroTimer=window.setTimeout(showProjectTitle,4320);
+    };
+    gif.onerror=()=>{
+      window.clearTimeout(window.__brightIntroTimer);
+      window.__brightIntroTimer=window.setTimeout(showProjectTitle,4320);
+    };
+    gif.src=base+'?intro='+Date.now();
+  }else{
+    window.__brightIntroTimer=window.setTimeout(showProjectTitle,4320);
+  }
 }
 function startBrightProject(){['project-intro','project-title-screen','project-epilogue'].forEach(id=>{const el=document.getElementById(id);if(el)el.style.display='none';});const story=document.getElementById('story-screen');if(story)story.style.display='flex';}
 function startBrightProjectGame(){
@@ -1721,6 +1773,10 @@ window.addEventListener('DOMContentLoaded',()=>{playProjectIntro();});
         let brightMonumentSelectedLon = null;
 
 
+        const visualTestMode = new URLSearchParams(window.location.search).get('test') === 'true';
+        // 테스트 모드는 ?test=true 로 활성화합니다. 실제 수집/앨범/재화 기록은 변경하지 않습니다.
+        const capsuleARTestMode = visualTestMode;
+        window.brightCapsuleARTestMode = capsuleARTestMode;
 
         let lv2DissolveTimer = null;
 
@@ -1728,7 +1784,7 @@ window.addEventListener('DOMContentLoaded',()=>{playProjectIntro();});
         let lv2ShatterCanvas = null;
 
 
-        async function previewLv2Dissolve(onComplete = null, missionMode = false) {
+        function previewLv2Dissolve(onComplete = null, missionMode = false) {
             const overlay = document.getElementById('lv2-memory-reveal');
             const stage = overlay && overlay.querySelector('.lv2-stage');
             const photoWrap = overlay && overlay.querySelector('.lv2-photo-wrap');
@@ -1740,20 +1796,6 @@ window.addEventListener('DOMContentLoaded',()=>{playProjectIntro();});
             if (!overlay || !stage || !monument) {
                 if (typeof onComplete === 'function') onComplete(false);
                 return false;
-            }
-
-            // LV.2도 Postimages 사진이 실제로 로드된 뒤에만 개봉 연출을 시작합니다.
-            const preflightUrl = (typeof currentMissionCapsule !== 'undefined' && currentMissionCapsule)
-                ? (currentMissionCapsule.url || '') : '';
-            if (missionMode && preflightUrl) {
-                try {
-                    await loadCapsuleImageWithRetry(preflightUrl, 3, 15000);
-                } catch (error) {
-                    console.error('[LV.2] Postimages 사진 로드 실패:', error);
-                    alert('타임캡슐 사진(Postimages)을 불러오지 못했습니다. 3회 재시도했지만 실패했습니다. 인터넷 연결 또는 사진 URL을 확인해 주세요. 필름은 차감하지 않았습니다.');
-                    if (typeof onComplete === 'function') onComplete(false);
-                    return false;
-                }
             }
 
             // 현재 개봉 중인 캡슐의 사진을 가장 먼저 사용합니다. 미리보기일 때만 앨범/캐시를 보조로 사용합니다.
@@ -2025,6 +2067,9 @@ window.addEventListener('DOMContentLoaded',()=>{playProjectIntro();});
 
         window.addEventListener('DOMContentLoaded', (event) => {
             const urlParams = new URLSearchParams(window.location.search);
+            if (visualTestMode) {
+                document.getElementById('visual-test-panel').style.display = 'block';
+            }
             // 관리자 권한은 URL이 아니라 Firebase Authentication Custom Claim으로만 부여합니다.
             loadUserData();
             initRealtimeData();
@@ -2131,21 +2176,12 @@ window.addEventListener('DOMContentLoaded',()=>{playProjectIntro();});
         class CompatMarkerGroup {
             constructor() { this.items = []; this._map = null; }
             addLayer(marker) {
-                if (!marker) return this;
-                if (!this.items.includes(marker)) this.items.push(marker);
+                this.items.push(marker);
                 if (this._map) marker.addTo(this._map);
                 return this;
             }
-            // Leaflet.markerClusterGroup 호환: 획득한 마커를 지도와 내부 목록에서 함께 제거합니다.
-            removeLayer(marker) {
-                if (!marker) return this;
-                const index = this.items.indexOf(marker);
-                if (index !== -1) this.items.splice(index, 1);
-                if (typeof marker.remove === 'function') marker.remove();
-                return this;
-            }
             clearLayers() {
-                this.items.slice().forEach(marker => marker.remove());
+                this.items.forEach(marker => marker.remove());
                 this.items = [];
                 return this;
             }
@@ -2438,12 +2474,6 @@ window.addEventListener('DOMContentLoaded',()=>{playProjectIntro();});
         var userMarker = null;
         var capsuleMarkers = {};
         var filmMarkers = {};
-        // 로그인 계정별 획득 필름 ID를 보관합니다. 공용 admin_films 문서는 유저가 삭제하지 않습니다.
-        // 계정별 획득 기록이 완전히 로드되기 전에는 공용 필름을 숨기지 않습니다.
-        let collectedFilmIds = new Set();
-        let collectedFilmIdsOwnerUid = null;
-        let filmCollectionLoadToken = 0;
-        let collectedFilmIdsReady = false;
         var tempPickMarker = null;
 
         // 줌 18을 최대 확대, 줌 14부터 숫자 마커로 전환합니다.
@@ -2584,14 +2614,26 @@ window.addEventListener('DOMContentLoaded',()=>{playProjectIntro();});
             return cachedCapsules;
         }
 
+        // 로그인 UID별로 사진첩과 타임캡슐 개봉 기록을 분리합니다.
+        // 비로그인 상태의 임시 기록은 별도 guest 공간에만 저장합니다.
+        function getBrightProgressUid() {
+            return window.brightAuth && window.brightAuth.currentUser
+                ? String(window.brightAuth.currentUser.uid || '') : 'guest';
+        }
+        function getBrightProgressKey(base, uid) {
+            return base + '_' + String(uid || getBrightProgressUid());
+        }
         function getAlbum() {
-            return JSON.parse(localStorage.getItem('gwangmyeong_album') || '[]');
+            try { return JSON.parse(localStorage.getItem(getBrightProgressKey('gwangmyeong_album')) || '[]'); }
+            catch (e) { console.warn('사진첩 기록을 읽지 못했습니다.', e); return []; }
+        }
+        function saveAlbum(album) {
+            localStorage.setItem(getBrightProgressKey('gwangmyeong_album'), JSON.stringify(Array.isArray(album) ? album : []));
         }
 
-        // 개봉 완료 기록은 사진첩 저장 여부와 별도로 보관합니다.
-        // 수집된 타임캡슐은 지도에서 오브제가 사라지고 빛의 흔적만 남습니다.
+        // 개봉 완료 기록도 현재 로그인한 UID의 공간에서만 조회합니다.
         function getCollectedCapsuleRecords() {
-            try { return JSON.parse(localStorage.getItem('gwangmyeong_collected_capsules') || '[]'); }
+            try { return JSON.parse(localStorage.getItem(getBrightProgressKey('gwangmyeong_collected_capsules')) || '[]'); }
             catch (e) { console.warn('수집 타임캡슐 기록을 읽지 못했습니다.', e); return []; }
         }
         function isCapsuleCollected(capsuleId) {
@@ -2610,7 +2652,7 @@ window.addEventListener('DOMContentLoaded',()=>{playProjectIntro();});
                     capsuleLevel: capsule.capsuleLevel === 'lv2' ? 'lv2' : 'lv1',
                     collectedAt: new Date().toISOString()
                 });
-                localStorage.setItem('gwangmyeong_collected_capsules', JSON.stringify(records));
+                localStorage.setItem(getBrightProgressKey('gwangmyeong_collected_capsules'), JSON.stringify(records));
             }
             if (window.brightSyncCapsuleProgress) window.brightSyncCapsuleProgress();
         }
@@ -2831,17 +2873,18 @@ window.addEventListener('DOMContentLoaded',()=>{playProjectIntro();});
                 }
                 // GPS로 해당 타임캡슐 15m 이내에 접근한 경우에만 클릭하여 개봉할 수 있습니다.
                 marker.on('click', function() {
-                    // test.html에서는 수집 여부와 관계없이 지도상의 타임캡슐을 선택해
-                    // 실제 AR 개봉 화면을 반복 테스트할 수 있습니다.
-                    if (window.__capsuleOpenTestMode === true) {
-                        activeCapsule = cap;
-                        document.getElementById('discovery-modal').style.display = 'block';
-                        return;
-                    }
                     const latestAlbum = getAlbum();
-                    if (isCapsuleCollected(cap.id) || latestAlbum.some(item => String(item.id ?? '') === String(cap.id ?? ''))) {
+                    if (!capsuleARTestMode && (isCapsuleCollected(cap.id) || latestAlbum.some(item => String(item.id ?? '') === String(cap.id ?? '')))) {
                         activeCapsule = cap;
                         openCollectedCapsulePhoto(cap);
+                        return;
+                    }
+                    if(capsuleARTestMode){
+                        activeCapsule=cap;
+                        const discovery=document.getElementById('discovery-modal');
+                        if(discovery) discovery.style.display='block';
+                        const banner=document.getElementById('guide-banner');
+                        if(banner) banner.textContent='개봉 테스트: '+(cap.title||'타임캡슐')+' 선택됨 · AR로 타임캡슐 열기를 눌러주세요.';
                         return;
                     }
                     if (!Number.isFinite(currentLat) || !Number.isFinite(currentLon)) {
@@ -2868,19 +2911,11 @@ window.addEventListener('DOMContentLoaded',()=>{playProjectIntro();});
             });
 
             // 2. 필름 조각 렌더링
-            let hiddenCollectedFilmCount = 0;
-            let invalidFilmCoordinateCount = 0;
             cachedFilms.forEach(film => {
-                // 현재 로그인 계정의 획득 기록 로딩이 완료된 경우에만 본인 획득 필름을 숨깁니다.
-                if (!isAdminMode && collectedFilmIdsReady && collectedFilmIdsOwnerUid && collectedFilmIds.has(String(film.id))) {
-                    hiddenCollectedFilmCount++;
-                    return;
-                }
                 const filmLat = Number(film.lat ?? film.latitude);
                 const filmLon = Number(film.lon ?? film.lng ?? film.longitude);
                 if (!Number.isFinite(filmLat) || !Number.isFinite(filmLon) ||
                     filmLat < -90 || filmLat > 90 || filmLon < -180 || filmLon > 180) {
-                    invalidFilmCoordinateCount++;
                     console.warn('좌표가 올바르지 않아 필름 마커를 건너뜁니다:', film.id, film.lat, film.lon);
                     return;
                 }
@@ -2899,95 +2934,25 @@ window.addEventListener('DOMContentLoaded',()=>{playProjectIntro();});
                     marker.bindPopup("미발견 필름 조각");
                 }
                 
-                marker.on('click', async function() {
+                marker.on('click', function() {
                     if (isAdminMode) {
                         if (confirm("🗑️ 이 필름 조각을 삭제하시겠습니까?")) {
-                            try {
-                                await db.collection("admin_films").doc(film.id).delete();
-                            } catch (error) {
-                                console.error('[필름 관리] 삭제 실패:', error);
-                                alert('필름 조각 삭제에 실패했습니다. 관리자 권한과 연결 상태를 확인해 주세요.');
-                            }
+                            db.collection("admin_films").doc(film.id).delete();
                         }
-                        return;
-                    }
-
-                    const user = window.brightAuth && window.brightAuth.currentUser;
-                    if (!user) {
-                        alert('필름 조각을 획득하려면 먼저 로그인해 주세요.');
-                        return;
-                    }
-                    if (marker._collecting) return;
-                    const dist = getDistanceFromLatLonInMeters(currentLat, currentLon, film.lat, film.lon);
-                    if (dist > 40) {
-                        alert("너무 멀리 있습니다! 필름 조각 가까이 다가가세요. (40m 이내)");
-                        return;
-                    }
-
-                    marker._collecting = true;
-                    const collectedRef = db.collection('users').doc(user.uid)
-                        .collection('collected_films').doc(String(film.id));
-                    try {
-                        // 서버에 이미 획득 기록이 있는지 먼저 확인해 중복 획득을 차단합니다.
-                        const existing = await collectedRef.get();
-                        if (existing.exists) {
-                            collectedFilmIdsOwnerUid = user.uid;
-                            collectedFilmIds.add(String(film.id));
-                            markersGroup.removeLayer(marker);
-                            delete filmMarkers[film.id];
-                            alert('이미 획득한 필름 조각입니다.');
-                            return;
+                    } else {
+                        let dist = getDistanceFromLatLonInMeters(currentLat, currentLon, film.lat, film.lon);
+                        if (dist <= 40) {
+                            collectFilmFragment(1);
+                            alert("💎 크리스털 필름 파편 1개를 수집했습니다!");
+                            db.collection("admin_films").doc(film.id).delete();
+                        } else {
+                            alert("너무 멀리 있습니다! 필름 조각 가까이 다가가세요. (40m 이내)");
                         }
-                        await collectedRef.set({
-                            filmId: String(film.id),
-                            uid: user.uid,
-                            collectedAt: firebase.firestore.FieldValue.serverTimestamp()
-                        });
-                        collectedFilmIdsOwnerUid = user.uid;
-                        collectedFilmIds.add(String(film.id));
-                        markersGroup.removeLayer(marker);
-                        delete filmMarkers[film.id];
-                        collectFilmFragment(1);
-                        alert("💎 크리스털 필름 파편 1개를 수집했습니다!");
-                    } catch (error) {
-                        const errorCode = (error && error.code) ? String(error.code) : 'unknown';
-                        const errorMessage = (error && error.message) ? String(error.message) : String(error);
-                        const projectId = (firebase && firebase.app && firebase.app().options)
-                            ? (firebase.app().options.projectId || '확인 불가') : '확인 불가';
-                        console.error('[필름 획득] Firestore 저장 실패 상세:', {
-                            code: errorCode,
-                            message: errorMessage,
-                            projectId,
-                            uid: user.uid,
-                            documentPath: `users/${user.uid}/collected_films/${String(film.id)}`,
-                            filmId: String(film.id),
-                            error
-                        });
-                        alert(
-                            '필름 획득 기록 저장 실패\n\n' +
-                            '오류 코드: ' + errorCode + '\n' +
-                            'Firebase 프로젝트: ' + projectId + '\n' +
-                            '상세 내용: ' + errorMessage + '\n\n' +
-                            '필름 수량은 변경되지 않았습니다. 오류 코드와 상세 내용을 알려주세요.'
-                        );
-                    } finally {
-                        marker._collecting = false;
                     }
                 });
 
                 filmMarkers[film.id] = marker;
                 markersGroup.addLayer(marker);
-            });
-            console.info('[필름 지도 진단]', {
-                mode: isAdminMode ? 'admin' : 'user',
-                firebaseProject: firebase.app().options.projectId,
-                loginUid: window.brightAuth && window.brightAuth.currentUser ? window.brightAuth.currentUser.uid : null,
-                firestoreAdminFilmsReceived: cachedFilms.length,
-                hiddenAsCollected: hiddenCollectedFilmCount,
-                invalidCoordinates: invalidFilmCoordinateCount,
-                renderedFilmMarkers: Object.keys(filmMarkers).length,
-                collectedRecordsReady: collectedFilmIdsReady,
-                collectedRecordsOwnerUid: collectedFilmIdsOwnerUid
             });
             // 디버그 테스트: Firestore에 실제 데이터가 없어도 오브제 표시 여부를 확인할 수 있도록
             // URL에 ?debug=films 가 있을 때만 임시 테스트 마커를 지도 중심 부근에 표시합니다.
@@ -3415,42 +3380,6 @@ window.addEventListener('DOMContentLoaded',()=>{playProjectIntro();});
             return capsule && typeof capsule.url === 'string' ? capsule.url.trim() : '';
         }
 
-        // Postimages 직접 URL의 일시적 응답 지연에 대비한 이미지 로더.
-        // 원본 URL은 그대로 사용하고, 실패 시 일정 간격으로 재시도합니다.
-        function loadCapsuleImageWithRetry(src, maxAttempts = 3, timeoutMs = 15000) {
-            return new Promise((resolve, reject) => {
-                let attempt = 0;
-                const tryLoad = () => {
-                    attempt += 1;
-                    const img = new Image();
-                    let settled = false;
-                    const timer = window.setTimeout(() => {
-                        if (settled) return;
-                        settled = true;
-                        img.onload = img.onerror = null;
-                        if (attempt < maxAttempts) window.setTimeout(tryLoad, 700 * attempt);
-                        else reject(new Error(`[Postimages] ${attempt}회 시도 후 시간 초과: ${src}`));
-                    }, timeoutMs);
-                    img.onload = () => {
-                        if (settled) return;
-                        settled = true; window.clearTimeout(timer);
-                        if (img.naturalWidth > 0) resolve(img);
-                        else if (attempt < maxAttempts) window.setTimeout(tryLoad, 700 * attempt);
-                        else reject(new Error(`[이미지] 유효한 이미지가 아닙니다: ${src}`));
-                    };
-                    img.onerror = () => {
-                        if (settled) return;
-                        settled = true; window.clearTimeout(timer);
-                        if (attempt < maxAttempts) window.setTimeout(tryLoad, 700 * attempt);
-                        else reject(new Error(`[Postimages] ${attempt}회 시도 후 로드 실패: ${src}`));
-                    };
-                    img.src = src;
-                    if (img.complete && img.naturalWidth > 0) img.onload();
-                };
-                tryLoad();
-            });
-        }
-
         async function playTimeCapsuleOpening(onComplete) {
             const overlay = document.getElementById('time-capsule-opening');
             const canvas = document.getElementById('lv1-opening-canvas');
@@ -3463,31 +3392,24 @@ window.addEventListener('DOMContentLoaded',()=>{playProjectIntro();});
                 return false;
             }
 
-            const loadLocalFrame = (src) => new Promise((resolve, reject) => {
+            const loadImage = (src) => new Promise((resolve, reject) => {
                 const img = new Image();
-                const timer = window.setTimeout(() => reject(new Error('[개봉 애니메이션 프레임] 시간 초과: ' + src)), 12000);
-                img.onload = () => { window.clearTimeout(timer); resolve(img); };
-                img.onerror = () => { window.clearTimeout(timer); reject(new Error('[개봉 애니메이션 프레임] 로드 실패: ' + src)); };
+                img.onload = () => resolve(img);
+                img.onerror = () => reject(new Error('이미지 로드 실패: ' + src));
                 img.src = src;
-                if (img.complete && img.naturalWidth > 0) { window.clearTimeout(timer); resolve(img); }
+                if (img.complete && img.naturalWidth > 0) resolve(img);
             });
 
             let frames, photo;
             try {
                 frames = await Promise.all(Array.from({length:16}, (_,i) => {
                     const n = String(i + 1).padStart(2, '0');
-                    return loadLocalFrame(`./assets/capsules/lv1/frames/frame_${n}.png`);
+                    return loadImage(`./assets/capsules/lv1/frames/frame_${n}.png`);
                 }));
+                photo = await loadImage(photoUrl);
             } catch (error) {
-                console.error('[LV.1] 개봉 애니메이션 프레임 로드 실패:', error);
-                alert('타임캡슐 개봉 애니메이션 파일을 불러오지 못했습니다. GitHub의 assets/capsules/lv1/frames 폴더를 확인해 주세요.');
-                return false;
-            }
-            try {
-                photo = await loadCapsuleImageWithRetry(photoUrl, 3, 15000);
-            } catch (error) {
-                console.error('[LV.1] Postimages 사진 로드 실패:', error);
-                alert('타임캡슐 사진(Postimages)을 불러오지 못했습니다. 3회 재시도했지만 실패했습니다. 인터넷 연결 또는 사진 URL을 확인해 주세요. 필름은 차감하지 않았습니다.');
+                console.error('[LV.1] 개봉 에셋 또는 사진 로드 실패:', error);
+                alert('LV.1 개봉 이미지 또는 타임캡슐 사진을 불러오지 못했습니다. assets 폴더와 사진 주소를 확인해주세요.');
                 return false;
             }
 
@@ -3947,7 +3869,7 @@ window.addEventListener('DOMContentLoaded',()=>{playProjectIntro();});
             front.style.display=page===0?'block':'none';
             back.style.display=page===1?'block':'none';
             const label=document.getElementById('archive-record-page-label');
-            if(label)label.textContent=page===0?'기록 · 1 / 2':'기억 · 2 / 2';
+            if(label)label.textContent=page===0?'사진기록 · 1 / 2':'방명록 · 2 / 2';
             const list=document.getElementById('capsule-memory-list');
             const target=document.getElementById('archive-record-memory-list');
             if(list&&target)target.innerHTML=list.innerHTML;
@@ -4015,7 +3937,7 @@ window.addEventListener('DOMContentLoaded',()=>{playProjectIntro();});
             };
             try {
                 album.push(photoData);
-                localStorage.setItem('gwangmyeong_album', JSON.stringify(album));
+                saveAlbum(album);
                 renderAllMarkers();
                 const button = document.getElementById('detail-save-album-btn');
                 if (button) {
@@ -4324,12 +4246,9 @@ function startBrightProjectGame(){
       intro.classList.add('intro-title-revealed');
     }, PLAY_ONCE_MS);
   }
+  // The page's original DOMContentLoaded handler invokes this once.
+  // Do not register a second automatic start here.
   window.playProjectIntro = playOnce;
-  if(document.readyState==='loading'){
-    document.addEventListener('DOMContentLoaded',playOnce,{once:true});
-  }else{
-    playOnce();
-  }
 })();
 </script>
 
@@ -4464,14 +4383,14 @@ function startBrightProjectGame(){
     </section>
     <div class="archive-record-controls">
       <button type="button" id="archive-record-prev" onclick="showArchiveRecordPage(0)">‹</button>
-      <span id="archive-record-page-label">기록 · 1 / 2</span>
+      <span id="archive-record-page-label">사진기록 · 1 / 2</span>
       <button type="button" id="archive-record-next" onclick="showArchiveRecordPage(1)">›</button>
     </div>
     <div class="archive-record-actions">
       <button type="button" id="archive-record-memory-btn" onclick="openCapsuleMemoryPanel()">기억 남기기 · 기록 보기</button>
       <button type="button" onclick="closeArchiveRecord()">닫기</button>
     </div>
-    <div class="archive-record-hint" id="archive-record-hint">사진은 눌러서 원본을 확인하세요.</div>
+    <div class="archive-record-hint" id="archive-record-hint">다음 페이지에서 이 타임캡슐의 방명록을 확인할 수 있습니다.</div>
   </div>
 </div>
 
@@ -4574,7 +4493,11 @@ function renderCapsuleMemoryItems(capsuleId,cloudItems=[]){
   const byId=new Map();
   local.forEach(x=>byId.set(x.id,x));
   cloudItems.forEach(x=>byId.set(x.id,x));
-  const items=[...byId.values()].sort((a,b)=>String(b.createdAt||'').localeCompare(String(a.createdAt||'')));
+  // 기존 테스트용 '철산교' 예시글은 방명록에 표시하지 않습니다.
+  // 실제 Firestore 원본은 임의 삭제하지 않고 화면 표시에서 제외합니다.
+  const items=[...byId.values()]
+    .filter(item=>!String(item.text||'').includes('철산교'))
+    .sort((a,b)=>String(b.createdAt||'').localeCompare(String(a.createdAt||'')));
   if(!items.length){
     list.innerHTML='<p style="font-size:12px;color:#789">아직 남겨진 기억이 없습니다. 첫 번째 기록을 남겨보세요.</p>';
     const archiveList=document.getElementById('archive-record-memory-list');
@@ -4842,58 +4765,59 @@ async function submitPersonalMonument(){
   }
 }
 
+if(capsuleARTestMode){
+  window.addEventListener('DOMContentLoaded',()=>{
+    if(document.getElementById('bright-ar-test-banner')) return;
+    const banner=document.createElement('div');
+    banner.id='bright-ar-test-banner';
+    banner.textContent='개봉 테스트 모드 · 지도에서 타임캡슐을 선택한 뒤 개봉을 실행하세요. 실제 수집·필름·앨범 기록은 변경되지 않습니다.';
+    banner.style.cssText='position:fixed;z-index:100000;top:10px;left:10px;right:10px;padding:11px 14px;border:1px solid rgba(120,190,255,.65);border-radius:12px;background:rgba(5,22,45,.92);color:#eaf6ff;font:600 13px/1.5 sans-serif;text-align:center;box-shadow:0 4px 18px #0005;pointer-events:none;';
+    document.body.appendChild(banner);
+  });
+}
+
 async function openCapsuleAR(){
   if(!activeCapsule){alert('먼저 타임캡슐을 선택해 주세요.');return;}
-  const isArTest = window.__capsuleOpenTestMode === true;
-  // 일반 게임에서는 이미 수집한 캡슐은 기록지만 보여줍니다.
-  // 테스트 파일에서는 같은 캡슐도 AR 화면을 반복해서 열 수 있습니다.
-  if(!isArTest && (isCapsuleCollected(activeCapsule.id) || getAlbum().some(item => String(item.id ?? '') === String(activeCapsule.id ?? '')))){
+  // 개봉 완료 캡슐은 현장 AR을 다시 실행하지 않고, 게임 화면의 보관 기록지만 엽니다.
+  if(!capsuleARTestMode && (isCapsuleCollected(activeCapsule.id) || getAlbum().some(item => String(item.id ?? '') === String(activeCapsule.id ?? '')))){
     const alreadyOpened = activeCapsule;
     closeModal('discovery-modal');
     activeCapsule = null;
     openCollectedCapsulePhoto(alreadyOpened);
     return;
   }
-  if(!isArTest && typeof isFirstGPS!=='undefined' && isFirstGPS){alert('현재 위치를 확인하는 중입니다. GPS 위치 확인 후 다시 시도해 주세요.');return;}
+  if(!capsuleARTestMode && typeof isFirstGPS!=='undefined' && isFirstGPS){alert('현재 위치를 확인하는 중입니다. GPS 위치 확인 후 다시 시도해 주세요.');return;}
   const dist=getDistanceFromLatLonInMeters(currentLat,currentLon,Number(activeCapsule.lat),Number(activeCapsule.lon));
-  if(!isArTest && (!Number.isFinite(dist)||dist>15)){alert('타임캡슐 위치에서 15m 이내에 도착해야 현장 AR을 열 수 있습니다. 현재 거리: 약 '+Math.round(dist)+'m');return;}
+  if(!capsuleARTestMode && (!Number.isFinite(dist)||dist>15)){alert('타임캡슐 위치에서 15m 이내에 도착해야 현장 AR을 열 수 있습니다. 현재 거리: 약 '+Math.round(dist)+'m');return;}
   const overlay=document.getElementById('capsule-ar-overlay');
   const frame=document.getElementById('capsule-ar-frame');
   if(!overlay||!frame){alert('3D AR 화면을 불러올 수 없습니다.');return;}
   const photoUrl=resolveCapsulePhotoUrl(activeCapsule);
   if(!photoUrl){alert('이 타임캡슐에는 사진 주소가 등록되어 있지 않습니다.');return;}
 
-  // 테스트 파일에서는 수집·앨범 저장·마커 변경을 하지 않고 AR 화면만 실행합니다.
-  if(!isArTest){
-    const wasCollected=isCapsuleCollected(activeCapsule.id) || getAlbum().some(item=>item.id===activeCapsule.id);
-    if(!wasCollected){
-      saveCollectedCapsuleRecord(activeCapsule);
-      const album=getAlbum();
-      if(!album.some(item=>item.id===activeCapsule.id)){
-        album.push({
-          id:activeCapsule.id,
-          title:activeCapsule.title||'광명의 기억',
-          region:activeCapsule.region||'',
-          photoYear:activeCapsule.photoYear||'',
-          date:new Date().toLocaleDateString(),
-          url:photoUrl,
-          desc:activeCapsule.desc||''
-        });
-        localStorage.setItem('gwangmyeong_album',JSON.stringify(album));
-      }
-      renderAllMarkers();
-      updateProjectProgressUI();
+  // 현장 AR을 처음 열면 타임캡슐을 발견 완료 처리합니다.
+  // 이후 지도에서는 크리스털 대신 빛의 흔적만 남고, 그 흔적을 누르면 기록지를 다시 볼 수 있습니다.
+  const wasCollected=isCapsuleCollected(activeCapsule.id) || getAlbum().some(item=>item.id===activeCapsule.id);
+  if(!capsuleARTestMode && !wasCollected){
+    saveCollectedCapsuleRecord(activeCapsule);
+    const album=getAlbum();
+    if(!album.some(item=>item.id===activeCapsule.id)){
+      album.push({id:activeCapsule.id,title:activeCapsule.title||'광명의 기억',region:activeCapsule.region||'',photoYear:activeCapsule.photoYear||'',date:new Date().toLocaleDateString(),url:photoUrl,desc:activeCapsule.desc||''});
+      saveAlbum(album);
     }
+    renderAllMarkers();
+    updateProjectProgressUI();
   }
 
-  // 일반/테스트 모두 동일한 실제 현장 AR 화면을 엽니다.
+  // 운영 모드: 검증된 AR 기록지에 필요한 캡슐 정보를 전달합니다.
   const arQuery=new URLSearchParams({
     title:activeCapsule.title||'타임캡슐',
     capsuleId:activeCapsule.id||'',
     photoUrl:photoUrl,
     photoYear:activeCapsule.photoYear||'',
     region:activeCapsule.region||'',
-    desc:activeCapsule.desc||''
+    desc:activeCapsule.desc||'',
+    test:capsuleARTestMode?'true':'false'
   });
   frame.src='./ar/index.html?'+arQuery.toString();
   overlay.style.display='block';
@@ -4914,18 +4838,16 @@ function closeCapsuleAR(){
 }
 function openCapsuleFromAR(){closeCapsuleAR();startMission();}
 
-// 별도 test.html 전용: 모든 레벨/거리/필름수 조건을 건너뛰되 실제 수집·차감은 하지 않습니다.
-window.__capsuleOpenTestMode = true;
 async function startMission(){
   if(!activeCapsule){alert('먼저 타임캡슐 발견 지점에 도착해 주세요.');return;}
-  if(!window.__capsuleOpenTestMode && typeof isFirstGPS!=='undefined' && isFirstGPS){alert('GPS 위치 확인이 완료된 뒤 타임캡슐을 열 수 있습니다.');return;}
-  if(!window.__capsuleOpenTestMode && isCapsuleCollected(activeCapsule.id)){alert('이미 발견한 타임캡슐입니다.');closeModal('discovery-modal');return;}
-  if(!window.__capsuleOpenTestMode && userFragments<10){alert(`필름 조각이 부족합니다. 현재 ${userFragments}개 / 필요 10개`);return;}
+  if(typeof isFirstGPS!=='undefined' && isFirstGPS){alert('GPS 위치 확인이 완료된 뒤 타임캡슐을 열 수 있습니다.');return;}
+  if(isCapsuleCollected(activeCapsule.id)){alert('이미 발견한 타임캡슐입니다.');closeModal('discovery-modal');return;}
+  if(userFragments<10){alert(`필름 조각이 부족합니다. 현재 ${userFragments}개 / 필요 10개`);return;}
   currentMissionCapsule=activeCapsule;
   const photoUrl=resolveCapsulePhotoUrl(currentMissionCapsule);
   if(!photoUrl){alert('이 타임캡슐에는 사진 주소가 등록되어 있지 않습니다. 필름 조각은 차감하지 않았습니다.');return;}
   const dist=getDistanceFromLatLonInMeters(currentLat,currentLon,Number(activeCapsule.lat),Number(activeCapsule.lon));
-  if(!window.__capsuleOpenTestMode && (!Number.isFinite(dist)||dist>15)){alert('실제 타임캡슐 위치에서 15m 이내에 있어야 개봉할 수 있습니다.');return;}
+  if(!Number.isFinite(dist)||dist>15){alert('실제 타임캡슐 위치에서 15m 이내에 있어야 개봉할 수 있습니다.');return;}
   closeModal('discovery-modal');
   let opened=false;
   if(currentMissionCapsule.capsuleLevel==='lv2'){
@@ -4934,12 +4856,13 @@ async function startMission(){
     opened=await playTimeCapsuleOpening(null);
   }
   if(!opened)return;
-  if(!window.__capsuleOpenTestMode){userFragments-=10;updateResourceDisplay();saveUserData();saveCollectedCapsuleRecord(currentMissionCapsule);}
+  userFragments-=10;updateResourceDisplay();saveUserData();
+  saveCollectedCapsuleRecord(currentMissionCapsule);
   // 사진은 개봉 즉시 앨범에 자동 보관합니다.
   const album=getAlbum();
-  if(!window.__capsuleOpenTestMode && !album.some(x=>x.id===currentMissionCapsule.id)){
+  if(!album.some(x=>x.id===currentMissionCapsule.id)){
     album.push({id:currentMissionCapsule.id,title:currentMissionCapsule.title||'광명의 기억',region:currentMissionCapsule.region||'',photoYear:currentMissionCapsule.photoYear||'',date:new Date().toLocaleDateString(),url:photoUrl,desc:currentMissionCapsule.desc||''});
-    localStorage.setItem('gwangmyeong_album',JSON.stringify(album));
+    saveAlbum(album);
   }
   renderAllMarkers();updateProjectProgressUI();openCapsulePhotoDetail();
 }
@@ -5204,18 +5127,25 @@ window.addEventListener('DOMContentLoaded',()=>{
  async function loadCapsuleProgressForUser(user){
   const ref=store.collection('users').doc(user.uid).collection('progress').doc('capsules');
   const owner=localStorage.getItem(capsuleOwnerKey);
+  const accountAlbumKey=getBrightProgressKey('gwangmyeong_album',user.uid);
+  if(!localStorage.getItem(accountAlbumKey) && owner===user.uid){
+   try{
+    const legacyAlbum=JSON.parse(localStorage.getItem('gwangmyeong_album')||'[]');
+    if(Array.isArray(legacyAlbum)&&legacyAlbum.length) localStorage.setItem(accountAlbumKey,JSON.stringify(legacyAlbum));
+   }catch(e){console.warn('[Bright Progress] 기존 사진첩 이전을 건너뜁니다.',e);}
+  }
   const snap=await ref.get();
   if(snap.exists){
    const data=snap.data()||{};
    const records=Array.isArray(data.records)?data.records:[];
-   localStorage.setItem('gwangmyeong_collected_capsules',JSON.stringify(records));
+   localStorage.setItem(getBrightProgressKey('gwangmyeong_collected_capsules',user.uid),JSON.stringify(records));
   }else{
    let records=[];
    if(!owner||owner===user.uid){
-    try{records=JSON.parse(localStorage.getItem('gwangmyeong_collected_capsules')||'[]');}catch(e){}
+    try{records=JSON.parse(localStorage.getItem(getBrightProgressKey('gwangmyeong_collected_capsules',user.uid))||'[]');}catch(e){}
    }
    await ref.set({uid:user.uid,records,schemaVersion:1,createdAt:firebase.firestore.FieldValue.serverTimestamp(),updatedAt:firebase.firestore.FieldValue.serverTimestamp()},{merge:true});
-   localStorage.setItem('gwangmyeong_collected_capsules',JSON.stringify(records));
+   localStorage.setItem(getBrightProgressKey('gwangmyeong_collected_capsules',user.uid),JSON.stringify(records));
   }
   localStorage.setItem(capsuleOwnerKey,user.uid);
  }
@@ -5224,33 +5154,12 @@ window.addEventListener('DOMContentLoaded',()=>{
   if(!user||localStorage.getItem(capsuleOwnerKey)!==user.uid)return;
   try{
    let records=[];
-   try{records=JSON.parse(localStorage.getItem('gwangmyeong_collected_capsules')||'[]');}catch(e){}
+   try{records=JSON.parse(localStorage.getItem(getBrightProgressKey('gwangmyeong_collected_capsules',user.uid))||'[]');}catch(e){}
    await store.collection('users').doc(user.uid).collection('progress').doc('capsules').set({
     uid:user.uid,records,schemaVersion:1,updatedAt:firebase.firestore.FieldValue.serverTimestamp()
    },{merge:true});
   }catch(e){console.error('[Bright Progress] 타임캡슐 기록 서버 저장 실패:',e);}
  };
- async function loadCollectedFilmIdsForUser(user){
-  const token=++filmCollectionLoadToken;
-  collectedFilmIdsReady=false;
-  collectedFilmIdsOwnerUid=null;
-  collectedFilmIds=new Set();
-  const snapshot=await store.collection('users').doc(user.uid).collection('collected_films').get();
-  if(token!==filmCollectionLoadToken || !auth.currentUser || auth.currentUser.uid!==user.uid)return;
-  // 현재 계정 UID와 필름 ID가 모두 일치하는 정상 획득 기록만 지도 필터에 사용합니다.
-  const validIds=[];
-  snapshot.docs.forEach(doc=>{
-   const data=doc.data()||{};
-   if(String(data.uid||'')===String(user.uid) && String(data.filmId||'')===String(doc.id)) validIds.push(String(data.filmId));
-   else console.warn('[필름 획득 기록] UID/filmId 불일치 기록은 숨김 필터에서 제외:',{docId:doc.id,uid:data.uid,filmId:data.filmId,currentUid:user.uid});
-  });
-  collectedFilmIds=new Set(validIds);
-  collectedFilmIdsOwnerUid=user.uid;
-  collectedFilmIdsReady=true;
-  console.info('[필름 획득 기록] 계정별 기록 로드 완료',{uid:user.uid,totalDocuments:snapshot.size,validFilmIds:validIds.length});
-  if(typeof renderAllMarkers==='function')renderAllMarkers();
- }
-
  auth.onAuthStateChanged(async user=>{
   if(user){
    let claims={};
@@ -5260,79 +5169,14 @@ window.addEventListener('DOMContentLoaded',()=>{
    if(typeof window.setBrightAdminMode==='function')window.setBrightAdminMode(admin);
    account.classList.add('is-signed-in');label.textContent=user.displayName||user.email||'로그인됨';$('bright-auth-form').style.display='none';$('bright-auth-user').style.display='block';$('bright-auth-user-name').textContent=user.displayName||'참여자';$('bright-auth-user-email').textContent=user.email||'';
    await finishSignIn(user);
-   try{await loadFilmProgressForUser(user);await loadCollectedFilmIdsForUser(user);await loadCapsuleProgressForUser(user);status('로그인 및 필름·타임캡슐 기록을 불러왔습니다.');}
-   catch(e){
-    console.error('[Bright Progress] 계정 기록 불러오기 실패 상세:',{
-     code:e&&e.code?e.code:'unknown',message:e&&e.message?e.message:String(e),
-     projectId:firebase.app().options.projectId,uid:user.uid,error:e
-    });
-    status('로그인은 되었지만 계정 기록을 불러오지 못했습니다. 오류 코드: '+(e&&e.code?e.code:'unknown')+' / '+(e&&e.message?e.message:String(e)));
-   }
+   try{await loadFilmProgressForUser(user);await loadCapsuleProgressForUser(user);if(typeof renderAllMarkers==='function')renderAllMarkers();if(typeof updateProjectProgressUI==='function')updateProjectProgressUI();status('로그인 및 필름·타임캡슐 기록을 불러왔습니다.');}
+   catch(e){console.error('[Bright Progress] 계정 기록 불러오기 실패:',e);status('로그인은 되었지만 필름 기록을 불러오지 못했습니다. Firestore 규칙을 확인해 주세요.');}
   }
-  else{filmCollectionLoadToken++;collectedFilmIds=new Set();collectedFilmIdsOwnerUid=null;collectedFilmIdsReady=false;if(typeof renderAllMarkers==='function')renderAllMarkers();window.brightMonumentTestAccess=false;if(typeof window.setBrightAdminMode==='function')window.setBrightAdminMode(false);account.classList.remove('is-signed-in');label.textContent='로그인';$('bright-auth-form').style.display='block';$('bright-auth-user').style.display='none';}
+  else{window.brightMonumentTestAccess=false;if(typeof window.setBrightAdminMode==='function')window.setBrightAdminMode(false);account.classList.remove('is-signed-in');label.textContent='로그인';$('bright-auth-form').style.display='block';$('bright-auth-user').style.display='none';}
  });
  window.brightAuth={get currentUser(){return auth.currentUser;},open,signOut:()=>auth.signOut()};
 })();
 </script>
-
-
-/* AR 방명록 공통 Firebase 브리지: 로그인 계정 UID로 소유권을 관리합니다. */
-(function installBrightGuestbookBridge(){
-  if(window.__brightGuestbookBridgeInstalled) return;
-  window.__brightGuestbookBridgeInstalled=true;
-  window.addEventListener('message', async function(event){
-    const frame=document.getElementById('capsule-ar-frame');
-    if(event.origin!==location.origin || !frame || event.source!==frame.contentWindow) return;
-    const msg=event.data||{};
-    if(msg.channel!=='bright-guestbook' || !msg.requestId) return;
-    const reply=(ok,data,error)=>{try{frame.contentWindow.postMessage({channel:'bright-guestbook',responseTo:msg.requestId,ok,data,error},location.origin);}catch(e){console.error('[방명록 응답 전송 실패]',e);}};
-    try{
-      const user=window.brightAuth && window.brightAuth.currentUser;
-      if(!user) throw new Error('로그인이 필요합니다. 게임 로그인 후 다시 시도해 주세요.');
-      const capsuleId=String(msg.capsuleId||'').trim();
-      if(!capsuleId) throw new Error('타임캡슐 ID가 없습니다.');
-      const collection=db.collection('capsule_memories');
-      if(msg.action==='list'){
-        const snap=await collection.where('capsuleId','==',capsuleId).get();
-        const rows=[];snap.forEach(doc=>rows.push({...doc.data(),id:doc.id}));
-        reply(true,rows);return;
-      }
-      if(msg.action==='add'){
-        const p=msg.payload||{};
-        const author=String(p.author||p.name||'익명의 방문자').trim().slice(0,30)||'익명의 방문자';
-        const text=String(p.text||p.message||'').trim();
-        if(!text) throw new Error('기억 내용을 입력해 주세요.');
-        if(text.length>3000) throw new Error('기록은 3,000자 이내로 작성해 주세요.');
-        const data={capsuleId,capsuleTitle:String(p.capsuleTitle||''),region:String(p.region||''),author,text,createdAt:String(p.createdAt||new Date().toISOString()),status:'published',ownerUid:user.uid,authorId:user.uid,name:author,message:text,date:String(p.date||new Date().toLocaleDateString('ko-KR')),replyTo:p.replyTo||null};
-        const ref=await collection.add(data);
-        reply(true,{...data,id:ref.id});return;
-      }
-      if(msg.action==='update' || msg.action==='delete'){
-        const p=msg.payload||{};const id=String(p.id||'');if(!id)throw new Error('수정할 기록 ID가 없습니다.');
-        const ref=collection.doc(id);const snap=await ref.get();if(!snap.exists)throw new Error('기록을 찾을 수 없습니다.');
-        const old=snap.data()||{};
-        if(old.ownerUid!==user.uid) throw new Error('본인이 작성한 기록만 수정하거나 삭제할 수 있습니다.');
-        if(old.capsuleId!==capsuleId) throw new Error('다른 타임캡슐의 기록은 변경할 수 없습니다.');
-        if(msg.action==='delete'){await ref.delete();reply(true,{id});return;}
-        const author=String(p.author||p.name||old.author||'익명의 방문자').trim().slice(0,30)||'익명의 방문자';
-        const text=String(p.text||p.message||old.text||'').trim();if(!text)throw new Error('기억 내용을 입력해 주세요.');
-        const patch={author,name:author,text,message:text,date:String(p.date||new Date().toLocaleDateString('ko-KR')),createdAt:String(p.createdAt||new Date().toISOString())};
-        await ref.update(patch);reply(true,{...old,...patch,id});return;
-      }
-      if(msg.action==='migrate') throw new Error('이전 기기 기록의 자동 이전은 소유자 확인이 불가능해 중단했습니다.');
-      throw new Error('지원하지 않는 방명록 요청입니다: '+String(msg.action));
-    }catch(err){
-      console.error('[공통 방명록 브리지 오류]',{action:msg.action,code:err&&err.code||'unknown',message:err&&err.message||String(err),projectId:(firebase.app&&firebase.app().options.projectId)||'unknown'});
-      reply(false,null,(err&&err.code?err.code+': ':'')+(err&&err.message||String(err)));
-    }
-  });
-})();
-
-</body>
-</html>
-<!-- 2026-12-13 mobile intro viewport and start-button reliability patch -->
-
-
 
 </body>
 </html>
