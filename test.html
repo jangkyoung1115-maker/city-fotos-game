@@ -22,37 +22,7 @@
         #bright-locate-user:active{transform:scale(.95)}
         @media(max-width:600px){#bright-locate-user{right:10px;bottom:89px;width:27px;height:27px}}
         
-        /* 상단 UI 패널 */
-        #visual-test-panel {
-            display:none; position:absolute; z-index:1500; top:16px; left:16px;
-            width:220px; padding:12px; border-radius:14px;
-            color:#edf8ff; background:rgba(5,20,43,.92);
-            border:1px solid rgba(83,213,255,.65);
-            box-shadow:0 8px 26px rgba(0,0,0,.32);
-            backdrop-filter:blur(10px); -webkit-backdrop-filter:blur(10px);
-            box-sizing:border-box;
-        }
-        #visual-test-panel .visual-test-title {
-            font-size:12px; font-weight:800; margin-bottom:8px;
-            display:flex; justify-content:space-between; align-items:center;
-        }
-        #visual-test-panel .visual-test-title span {
-            color:#83eaff; font-size:9px; letter-spacing:1px;
-        }
-        #visual-test-panel button {
-            display:block; width:100%; margin:6px 0; padding:9px 8px;
-            border:1px solid rgba(100,208,255,.55); border-radius:9px;
-            background:linear-gradient(135deg,#173f70,#37347c);
-            color:#fff; font-size:11px; font-weight:700; cursor:pointer;
-        }
-        #visual-test-panel button:hover { filter:brightness(1.18); }
-        #visual-test-panel .visual-test-note {
-            margin-top:7px; color:#a9c6dc; font-size:9px; line-height:1.4;
-        }
-        @media (max-width:600px) {
-            #visual-test-panel { top:10px; left:10px; width:190px; padding:9px; }
-            #visual-test-panel button { font-size:10px; padding:8px 6px; }
-        }
+        /* 테스트 전용 시각효과 패널 제거 */
         .top-panel {
             position: absolute; top: 20px; left: 50%; transform: translateX(-50%);
             background: rgba(255, 255, 255, 0.95); padding: 10px 18px; border-radius: 22px;
@@ -1511,13 +1481,6 @@ html body #project-intro .mobile-title-copy p{
     <div id="film-data-diagnostic" style="display:none;position:fixed;z-index:2147483647;left:12px;top:88px;max-width:calc(100vw - 24px);padding:12px 15px;border:2px solid #55dcff;border-radius:12px;background:rgba(5,15,35,.97);color:#fff;font: bold 13px/1.65 sans-serif;box-shadow:0 4px 20px #0008;pointer-events:none;white-space:pre-line"></div>
 
     <!-- 테스트 모드: URL에 ?test=true 를 붙였을 때만 표시됩니다. 자원/도감/Firebase 데이터는 변경하지 않습니다. -->
-    <div id="visual-test-panel" aria-label="시각 효과 테스트">
-        <div class="visual-test-title">시각 효과 테스트 <span>TEST</span></div>
-        <button type="button" onclick="previewCapsuleOpening()">LV.1 타임캡슐 개방</button>
-        <button type="button" onclick="previewLv2Dissolve()">LV.2 패널 소멸 · 기억 공개</button>
-        <div class="visual-test-note">미리보기 전용 · 실제 수집 수량과 Firebase 데이터는 변경되지 않습니다.</div>
-    </div>
-
     <!-- 상단 상태바 -->
     <div class="top-panel">
         <span>✧ 필름 조각 <span id="fragment-count" class="fragment-badge">0</span>/10</span>
@@ -1773,7 +1736,6 @@ window.addEventListener('DOMContentLoaded',()=>{playProjectIntro();});
         let brightMonumentSelectedLon = null;
 
 
-        const visualTestMode = new URLSearchParams(window.location.search).get('test') === 'true';
 
         let lv2DissolveTimer = null;
 
@@ -2078,9 +2040,6 @@ window.addEventListener('DOMContentLoaded',()=>{playProjectIntro();});
 
         window.addEventListener('DOMContentLoaded', (event) => {
             const urlParams = new URLSearchParams(window.location.search);
-            if (visualTestMode) {
-                document.getElementById('visual-test-panel').style.display = 'block';
-            }
             // 관리자 권한은 URL이 아니라 Firebase Authentication Custom Claim으로만 부여합니다.
             loadUserData();
             initRealtimeData();
@@ -5330,6 +5289,59 @@ window.addEventListener('DOMContentLoaded',()=>{
  window.brightAuth={get currentUser(){return auth.currentUser;},open,signOut:()=>auth.signOut()};
 })();
 </script>
+
+
+/* AR 방명록 공통 Firebase 브리지: 로그인 계정 UID로 소유권을 관리합니다. */
+(function installBrightGuestbookBridge(){
+  if(window.__brightGuestbookBridgeInstalled) return;
+  window.__brightGuestbookBridgeInstalled=true;
+  window.addEventListener('message', async function(event){
+    const frame=document.getElementById('capsule-ar-frame');
+    if(event.origin!==location.origin || !frame || event.source!==frame.contentWindow) return;
+    const msg=event.data||{};
+    if(msg.channel!=='bright-guestbook' || !msg.requestId) return;
+    const reply=(ok,data,error)=>{try{frame.contentWindow.postMessage({channel:'bright-guestbook',responseTo:msg.requestId,ok,data,error},location.origin);}catch(e){console.error('[방명록 응답 전송 실패]',e);}};
+    try{
+      const user=window.brightAuth && window.brightAuth.currentUser;
+      if(!user) throw new Error('로그인이 필요합니다. 게임 로그인 후 다시 시도해 주세요.');
+      const capsuleId=String(msg.capsuleId||'').trim();
+      if(!capsuleId) throw new Error('타임캡슐 ID가 없습니다.');
+      const collection=db.collection('capsule_memories');
+      if(msg.action==='list'){
+        const snap=await collection.where('capsuleId','==',capsuleId).get();
+        const rows=[];snap.forEach(doc=>rows.push({...doc.data(),id:doc.id}));
+        reply(true,rows);return;
+      }
+      if(msg.action==='add'){
+        const p=msg.payload||{};
+        const author=String(p.author||p.name||'익명의 방문자').trim().slice(0,30)||'익명의 방문자';
+        const text=String(p.text||p.message||'').trim();
+        if(!text) throw new Error('기억 내용을 입력해 주세요.');
+        if(text.length>3000) throw new Error('기록은 3,000자 이내로 작성해 주세요.');
+        const data={capsuleId,capsuleTitle:String(p.capsuleTitle||''),region:String(p.region||''),author,text,createdAt:String(p.createdAt||new Date().toISOString()),status:'published',ownerUid:user.uid,authorId:user.uid,name:author,message:text,date:String(p.date||new Date().toLocaleDateString('ko-KR')),replyTo:p.replyTo||null};
+        const ref=await collection.add(data);
+        reply(true,{...data,id:ref.id});return;
+      }
+      if(msg.action==='update' || msg.action==='delete'){
+        const p=msg.payload||{};const id=String(p.id||'');if(!id)throw new Error('수정할 기록 ID가 없습니다.');
+        const ref=collection.doc(id);const snap=await ref.get();if(!snap.exists)throw new Error('기록을 찾을 수 없습니다.');
+        const old=snap.data()||{};
+        if(old.ownerUid!==user.uid) throw new Error('본인이 작성한 기록만 수정하거나 삭제할 수 있습니다.');
+        if(old.capsuleId!==capsuleId) throw new Error('다른 타임캡슐의 기록은 변경할 수 없습니다.');
+        if(msg.action==='delete'){await ref.delete();reply(true,{id});return;}
+        const author=String(p.author||p.name||old.author||'익명의 방문자').trim().slice(0,30)||'익명의 방문자';
+        const text=String(p.text||p.message||old.text||'').trim();if(!text)throw new Error('기억 내용을 입력해 주세요.');
+        const patch={author,name:author,text,message:text,date:String(p.date||new Date().toLocaleDateString('ko-KR')),createdAt:String(p.createdAt||new Date().toISOString())};
+        await ref.update(patch);reply(true,{...old,...patch,id});return;
+      }
+      if(msg.action==='migrate') throw new Error('이전 기기 기록의 자동 이전은 소유자 확인이 불가능해 중단했습니다.');
+      throw new Error('지원하지 않는 방명록 요청입니다: '+String(msg.action));
+    }catch(err){
+      console.error('[공통 방명록 브리지 오류]',{action:msg.action,code:err&&err.code||'unknown',message:err&&err.message||String(err),projectId:(firebase.app&&firebase.app().options.projectId)||'unknown'});
+      reply(false,null,(err&&err.code?err.code+': ':'')+(err&&err.message||String(err)));
+    }
+  });
+})();
 
 </body>
 </html>

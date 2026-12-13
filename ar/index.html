@@ -160,12 +160,11 @@
      return new Promise((resolve,reject)=>{
       if(!parent||parent===window){reject(new Error('공통 방명록 연결을 찾을 수 없습니다.'));return;}
       const requestId='gbreq-'+(++guestbookRequestSeq)+'-'+Date.now();
-      const timer=setTimeout(()=>{guestbookRequestMap.delete(requestId);reject(new Error('방명록 서버 응답 시간이 초과되었습니다.'));},9000);
+      const timer=setTimeout(()=>{guestbookRequestMap.delete(requestId);reject(new Error('방명록 서버 응답 시간이 초과되었습니다.'));},20000);
       guestbookRequestMap.set(requestId,{resolve,reject,timer});
       parent.postMessage({channel:'bright-guestbook',requestId,action,capsuleId:selectedCapsuleId,payload},location.origin);
      });
     }
-    function currentGuestbookUser(){try{return parent&&parent.brightAuth&&parent.brightAuth.currentUser?parent.brightAuth.currentUser:null;}catch(e){return null;}}
     const capsulePhotoUrl=(arParams.get('photoUrl') || '').trim();
     const capsulePhotoYear=(arParams.get('photoYear') || '').trim() || '연도 미상';
     const capsuleRegion=(arParams.get('region') || '').trim() || '장소 미상';
@@ -259,39 +258,19 @@
     const archiveCard=new THREE.Mesh(new THREE.PlaneGeometry(1.62,1.25),archiveMat);archiveCard.position.set(0,0,.78);archiveGroup.add(archiveCard);
     let currentPage=0, pageTurning=false, turnPivot=null, turnMesh=null, turnStart=0, turnDirection=1, turnGeometry=null, turnBase=null, turnOldTex=null, homePose=null, photoOnly=false; const raycaster=new THREE.Raycaster(), pointerNdc=new THREE.Vector2();
     const pagePaperImage=new Image();pagePaperImage.src='./assets/archive_page_paper.png';
-function normalizeSharedGuestbookEntry(e,i){return {id:e.id||('legacy-'+i),name:e.name||e.author||'익명의 방문자',message:e.message||e.text||'',date:e.date||(e.createdAt?new Date(e.createdAt).toLocaleDateString('ko-KR'):''),replyTo:e.replyTo||null,createdAt:e.createdAt||new Date().toISOString(),authorId:e.authorId||e.ownerUid||'',ownerUid:e.ownerUid||e.authorId||''};}
+function normalizeSharedGuestbookEntry(e,i){return {id:e.id||('legacy-'+i),name:e.name||e.author||'익명의 방문자',message:e.message||e.text||'',date:e.date||(e.createdAt?new Date(e.createdAt).toLocaleDateString('ko-KR'):''),replyTo:e.replyTo||null,createdAt:e.createdAt||new Date().toISOString(),authorId:e.authorId||''};}
     function getGuestbookEntries(){try{return JSON.parse(localStorage.getItem(guestbookStorageKey)||'[]').map(normalizeSharedGuestbookEntry);}catch(e){return [];}}
     function saveGuestbookEntries(entries){try{localStorage.setItem(guestbookStorageKey,JSON.stringify(entries));return true;}catch(e){hint.textContent='방명록을 저장하지 못했습니다.';return false;}}
     async function refreshSharedGuestbook(){
      if(!selectedCapsuleId)return;
      try{
-      // 이전 AR 버전의 기기별 방명록을 공통 컬렉션으로 한 번 옮깁니다.
-      const legacy=getGuestbookEntries();
-      if(legacy.length){
-       const cloudBefore=await sharedGuestbook('list');
-       const cloudIds=new Set((cloudBefore||[]).map(x=>String(x.id)));
-       const missing=[];
-       for(const old of legacy){
-        if(cloudIds.has(String(old.id)))continue;
-        const row={...old,author:old.name||'익명의 방문자',text:old.message||'',createdAt:old.createdAt||new Date().toISOString(),capsuleTitle:selectedCapsuleTitle,region:capsuleRegion,status:'published'};
-        delete row.password;
-        if(old.password)row.passwordHash=old.passwordHash||await hashGuestbookPassword(old.password);
-        missing.push(row);
-       }
-       if(missing.length)await sharedGuestbook('migrate',{entries:missing});
-      }
       const rows=await sharedGuestbook('list');
       const normalized=(rows||[]).map((e,i)=>normalizeSharedGuestbookEntry(e,i));
       saveGuestbookEntries(normalized);
       if(currentPage>0)setPage(currentPage);else setPage(0);
-     }catch(err){console.warn('[공통 방명록] 서버 목록을 불러오지 못했습니다.',err);hint.textContent='공유 방명록 연결에 실패했습니다. 네트워크와 Firebase 권한을 확인해 주세요.';}
+     }catch(err){console.warn('[공통 방명록] 서버 목록을 불러오지 못했습니다.',err);hint.textContent='공유 방명록 연결에 실패했습니다. 로그인 상태와 Firebase 연결을 확인해 주세요.';}
     }
-    async function hashGuestbookPassword(value){
-     if(!value)return '';
-     if(!crypto?.subtle)return value;
-     const bytes=await crypto.subtle.digest('SHA-256',new TextEncoder().encode(value));
-     return Array.from(new Uint8Array(bytes)).map(b=>b.toString(16).padStart(2,'0')).join('');
-    }
+    function currentGuestbookUser(){try{return parent&&parent.brightAuth?parent.brightAuth.currentUser:null;}catch(e){return null;}}
     function guestbookPages(){
      const all=getGuestbookEntries();
      const roots=all.filter(e=>!e.replyTo);
@@ -364,7 +343,10 @@ function normalizeSharedGuestbookEntry(e,i){return {id:e.id||('legacy-'+i),name:
      guestbookMode=mode;guestbookTargetId=entry?.id||null;
      guestbookPanel.style.display='block';
      guestbookForm.reset();
-     guestbookName.placeholder=mode==='reply'?'닉네임 (선택)':'닉네임 (선택)';
+     const user=currentGuestbookUser();
+     if(!user){alert('게임 계정으로 로그인한 뒤 방명록을 이용해 주세요.');return;}
+     if((mode==='edit'||mode==='delete') && entry && (entry.authorId||'')!==user.uid){alert('본인이 작성한 기록만 수정하거나 삭제할 수 있습니다.');return;}
+     guestbookName.placeholder='닉네임 (선택)';
      guestbookMessage.placeholder=mode==='reply'?'이 기록에 댓글을 남겨주세요.':'이 장소에 대한 기억이나 이야기를 남겨주세요.';
      if(mode==='edit'&&entry){guestbookName.value=entry.name||'';guestbookMessage.value=entry.message||'';}
      guestbookForm.style.display='block';
@@ -393,10 +375,10 @@ function normalizeSharedGuestbookEntry(e,i){return {id:e.id||('legacy-'+i),name:
      if(chosen){
       selectedGuestbookEntry=chosen;
       document.querySelector('#entryActionTitle').textContent=(chosen.message||'').slice(0,70);
-      const signedUser=currentGuestbookUser();
-      const canManage=!!(signedUser&&(chosen.authorId||chosen.ownerUid)===signedUser.uid);
-      document.querySelector('#editEntryBtn').style.display=canManage?'':'none';
-      document.querySelector('#deleteEntryBtn').style.display=canManage?'':'none';
+      const user=currentGuestbookUser();
+      const own=!!(user && chosen.authorId===user.uid);
+      document.querySelector('#editEntryBtn').style.display=own?'':'none';
+      document.querySelector('#deleteEntryBtn').style.display=own?'':'none';
       document.querySelector('#entryActionMenu').style.display='block';
      }else{
       openGuestbook('new');guestbookMessage.focus();
@@ -783,38 +765,31 @@ function normalizeSharedGuestbookEntry(e,i){return {id:e.id||('legacy-'+i),name:
     document.querySelector('#closeEntryMenu').addEventListener('click',()=>{document.querySelector('#entryActionMenu').style.display='none';});
     document.querySelector('#replyEntryBtn').addEventListener('click',()=>{const e=selectedGuestbookEntry;document.querySelector('#entryActionMenu').style.display='none';if(e)openGuestbook('reply',e);});
     document.querySelector('#editEntryBtn').addEventListener('click',()=>{const e=selectedGuestbookEntry;document.querySelector('#entryActionMenu').style.display='none';if(!e)return;openGuestbook('edit',e);});
-    document.querySelector('#deleteEntryBtn').addEventListener('click',()=>{const e=selectedGuestbookEntry;document.querySelector('#entryActionMenu').style.display='none';if(!e)return;if(!confirm('이 기록을 삭제할까요?'))return;openGuestbook('delete',e);guestbookName.style.display='none';guestbookMessage.style.display='none';guestbookForm.requestSubmit();});
+    document.querySelector('#deleteEntryBtn').addEventListener('click',()=>{const e=selectedGuestbookEntry;document.querySelector('#entryActionMenu').style.display='none';if(!e)return;if(!confirm('이 기록을 삭제할까요?'))return;sharedGuestbook('delete',{id:e.id}).then(()=>refreshSharedGuestbook()).then(()=>{hint.textContent='기록을 삭제했습니다.';}).catch(err=>alert('삭제하지 못했습니다.\n'+(err.message||err)));});
     document.querySelector('#cancelGuestbook').addEventListener('click',()=>{guestbookForm.reset();guestbookForm.style.display='none';guestbookPanel.style.display='none';guestbookName.style.display='';guestbookMessage.style.display='';});
     guestbookForm.addEventListener('submit',async e=>{
-     e.preventDefault();const message=guestbookMessage.value.trim();if(guestbookMode!=='delete'&&!message)return;
+     e.preventDefault();
+     const user=currentGuestbookUser();if(!user){alert('게임 계정으로 로그인한 뒤 방명록을 이용해 주세요.');return;}
+     const message=guestbookMessage.value.trim();if(guestbookMode!=='delete'&&!message)return;
      const entries=getGuestbookEntries();const date=new Date().toLocaleDateString('ko-KR');
      const finish=(messageText)=>{guestbookForm.reset();guestbookForm.style.display='none';guestbookPanel.style.display='none';guestbookName.style.display='';guestbookMessage.style.display='';hint.textContent=messageText;setPage(currentPage);};
      try{
-      if(guestbookMode==='edit'||guestbookMode==='delete'){
+      if(guestbookMode==='edit'){
        const target=entries.find(v=>v.id===guestbookTargetId);if(!target)return;
-       const signedUser=currentGuestbookUser();
-       if(!signedUser){alert('방명록 관리는 게임 계정으로 로그인한 후 이용할 수 있습니다.');return;}
-       if((target.authorId||target.ownerUid)!==signedUser.uid){alert('본인이 작성한 기록만 수정하거나 삭제할 수 있습니다.');return;}
-       if(guestbookMode==='delete'){
-        await sharedGuestbook('delete',{id:guestbookTargetId});
-        saveGuestbookEntries(entries.filter(v=>v.id!==guestbookTargetId));
-        await refreshSharedGuestbook();finish('기록을 삭제했습니다.');return;
-       }
-       const patch={id:guestbookTargetId,name:guestbookName.value.trim()||'익명의 참여자',author:guestbookName.value.trim()||'익명의 참여자',message,text:message,date,createdAt:new Date().toISOString()};
+       if(target.authorId!==user.uid){alert('본인이 작성한 기록만 수정할 수 있습니다.');return;}
+       const author=guestbookName.value.trim()||'익명의 방문자';
+       const patch={id:guestbookTargetId,name:author,author,message,text:message,date,createdAt:new Date().toISOString()};
        await sharedGuestbook('update',patch);
-       const updated=entries.map(v=>v.id===guestbookTargetId?normalizeSharedGuestbookEntry({...v,...patch}):v);
-       saveGuestbookEntries(updated);await refreshSharedGuestbook();finish('방명록을 수정했습니다.');
+       await refreshSharedGuestbook();finish('방명록을 수정했습니다.');
       }else{
-       const signedUser=currentGuestbookUser();
-       if(!signedUser){alert('방명록을 남기려면 먼저 게임에 로그인해 주세요.');return;}
-       const author=guestbookName.value.trim()||signedUser.displayName||'참여자';
-       const payload={name:author,author,message,text:message,date,createdAt:new Date().toISOString(),replyTo:guestbookMode==='reply'?guestbookTargetId:null,authorId:signedUser.uid,ownerUid:signedUser.uid,status:'published',capsuleTitle:selectedCapsuleTitle,region:capsuleRegion};
-       const saved=await sharedGuestbook('add',payload);
-       const next=[...entries,normalizeSharedGuestbookEntry({...payload,...saved})];saveGuestbookEntries(next);
+       const author=guestbookName.value.trim()||'익명의 방문자';
+       const payload={name:author,author,message,text:message,date,createdAt:new Date().toISOString(),replyTo:guestbookMode==='reply'?guestbookTargetId:null,status:'published',capsuleTitle:selectedCapsuleTitle,region:capsuleRegion};
+       await sharedGuestbook('add',payload);
        await refreshSharedGuestbook();finish(guestbookMode==='reply'?'댓글을 기록했습니다.':'방명록이 기록되었습니다.');
       }
-     }catch(err){console.error('[공통 방명록 저장 실패]',err);alert('방명록을 서버에 저장하지 못했습니다. Firebase 연결 또는 보안 규칙을 확인해 주세요.\n'+(err.message||''));}
+     }catch(err){console.error('[공통 방명록 저장 실패]',err);alert('방명록을 서버에 저장하지 못했습니다.\n'+(err.message||''));}
     });
+
     renderer.domElement.addEventListener('pointerdown',pointerDown);renderer.domElement.addEventListener('pointermove',pointerMove);window.addEventListener('pointerup',pointerUp);window.addEventListener('pointercancel',pointerUp);
     function updatePageCornerPosition(){
      if(!opened||photoOnly||!archiveGroup.visible||pageTurning){pageCorner.style.display='none';leftTurn.style.display='none';return;}
