@@ -22,38 +22,8 @@
         #bright-locate-user:active{transform:scale(.95)}
         @media(max-width:600px){#bright-locate-user{right:10px;bottom:89px;width:27px;height:27px}}
         
-        /* 상단 UI 패널 */
-        #visual-test-panel {
-            display:none; position:absolute; z-index:1500; top:16px; left:16px;
-            width:220px; padding:12px; border-radius:14px;
-            color:#edf8ff; background:rgba(5,20,43,.92);
-            border:1px solid rgba(83,213,255,.65);
-            box-shadow:0 8px 26px rgba(0,0,0,.32);
-            backdrop-filter:blur(10px); -webkit-backdrop-filter:blur(10px);
-            box-sizing:border-box;
-        }
-        #visual-test-panel .visual-test-title {
-            font-size:12px; font-weight:800; margin-bottom:8px;
-            display:flex; justify-content:space-between; align-items:center;
-        }
-        #visual-test-panel .visual-test-title span {
-            color:#83eaff; font-size:9px; letter-spacing:1px;
-        }
-        #visual-test-panel button {
-            display:block; width:100%; margin:6px 0; padding:9px 8px;
-            border:1px solid rgba(100,208,255,.55); border-radius:9px;
-            background:linear-gradient(135deg,#173f70,#37347c);
-            color:#fff; font-size:11px; font-weight:700; cursor:pointer;
-        }
-        #visual-test-panel button:hover { filter:brightness(1.18); }
-        #visual-test-panel .visual-test-note {
-            margin-top:7px; color:#a9c6dc; font-size:9px; line-height:1.4;
-        }
-        @media (max-width:600px) {
-            #visual-test-panel { top:10px; left:10px; width:190px; padding:9px; }
-            #visual-test-panel button { font-size:10px; padding:8px 6px; }
-        }
-        .top-panel {
+        /* 시각 효과 테스트 패널 제거됨 */
+                .top-panel {
             position: absolute; top: 20px; left: 50%; transform: translateX(-50%);
             background: rgba(255, 255, 255, 0.95); padding: 10px 18px; border-radius: 22px;
             box-shadow: 0 4px 15px rgba(0,0,0,0.15); z-index: 1000; display: flex; align-items: center; justify-content:center; flex-wrap:wrap; gap: 8px; font-weight: bold; font-size: 11px; width:max-content; max-width:94vw; box-sizing:border-box;
@@ -2858,6 +2828,13 @@ window.addEventListener('DOMContentLoaded',()=>{playProjectIntro();});
                 }
                 // GPS로 해당 타임캡슐 15m 이내에 접근한 경우에만 클릭하여 개봉할 수 있습니다.
                 marker.on('click', function() {
+                    // 테스트 모드: 지도에서 타임캡슐을 클릭하면 거리·GPS·기존 개봉 여부와 관계없이
+                    // 기존 AR 개봉 함수를 즉시 실행합니다. 수집/앨범 기록은 openCapsuleAR에서 변경하지 않습니다.
+                    if (capsuleARTestMode) {
+                        activeCapsule = cap;
+                        openCapsuleAR();
+                        return;
+                    }
                     const latestAlbum = getAlbum();
                     if (isCapsuleCollected(cap.id) || latestAlbum.some(item => String(item.id ?? '') === String(cap.id ?? ''))) {
                         activeCapsule = cap;
