@@ -2828,11 +2828,12 @@ window.addEventListener('DOMContentLoaded',()=>{playProjectIntro();});
                 }
                 // GPS로 해당 타임캡슐 15m 이내에 접근한 경우에만 클릭하여 개봉할 수 있습니다.
                 marker.on('click', function() {
-                    // 테스트 모드: 지도에서 타임캡슐을 클릭하면 거리·GPS·기존 개봉 여부와 관계없이
-                    // 기존 AR 개봉 함수를 즉시 실행합니다. 수집/앨범 기록은 openCapsuleAR에서 변경하지 않습니다.
+                    // 테스트 모드에서도 실제 게임과 동일하게 발견 팝업을 먼저 표시합니다.
+                    // 테스트 모드는 GPS/거리/기존 개봉 조건만 우회하며, AR 실행은 사용자가 버튼을 선택합니다.
                     if (capsuleARTestMode) {
                         activeCapsule = cap;
-                        openCapsuleAR();
+                        const discoveryModal = document.getElementById('discovery-modal');
+                        if (discoveryModal) discoveryModal.style.display = 'block';
                         return;
                     }
                     const latestAlbum = getAlbum();
@@ -2910,6 +2911,7 @@ window.addEventListener('DOMContentLoaded',()=>{playProjectIntro();});
                     }
                     if (marker._collecting) return;
                     const dist = getDistanceFromLatLonInMeters(currentLat, currentLon, film.lat, film.lon);
+                    // 필름 획득 규칙은 테스트/실제 게임에서 동일합니다. 로그인 + 40m 이내 접근이 필요합니다.
                     if (dist > 40) {
                         alert("너무 멀리 있습니다! 필름 조각 가까이 다가가세요. (40m 이내)");
                         return;
@@ -2942,7 +2944,9 @@ window.addEventListener('DOMContentLoaded',()=>{playProjectIntro();});
                         alert("💎 크리스털 필름 파편 1개를 수집했습니다!");
                     } catch (error) {
                         console.error('[필름 획득] 저장 실패:', error);
-                        alert('필름 획득 기록을 저장하지 못했습니다. 네트워크와 Firestore 보안 규칙을 확인해 주세요. 필름 수량은 변경되지 않았습니다.');
+                        const errorCode = error && error.code ? String(error.code) : 'unknown';
+                        const errorMessage = error && error.message ? String(error.message) : '상세 오류 없음';
+                        alert('필름 획득 기록 저장 실패\n오류 코드: ' + errorCode + '\n오류 내용: ' + errorMessage + '\n필름 수량은 변경되지 않았습니다. 이 오류 내용을 전달해 주세요.');
                     } finally {
                         marker._collecting = false;
                     }
