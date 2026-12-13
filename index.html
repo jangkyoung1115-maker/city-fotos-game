@@ -1692,30 +1692,15 @@ function showProjectTitle(){
 function playProjectIntro(){
   const intro=document.getElementById('project-intro');
   const title=document.getElementById('project-title-screen');
-  const gif=document.getElementById('project-intro-gif');
   if(title) title.style.display='none';
   if(intro){
     intro.style.display='flex';
     intro.classList.remove('intro-title-revealed');
   }
+  // GIF is single-play (9 frames, total 4,320 ms); do not clear/reassign src,
+  // which caused the brief flash on mobile browsers.
   window.clearTimeout(window.__brightIntroTimer);
-  // 브라우저 캐시에 남은 GIF가 중간 프레임부터 재생되는 현상을 막기 위해
-  // 매 진입마다 새 URL로 GIF를 다시 불러오고, 로드 완료 후 동일한 시간에 제목을 노출합니다.
-  if(gif){
-    const base=gif.getAttribute('data-original-src')||gif.getAttribute('src').split('?')[0];
-    gif.setAttribute('data-original-src',base);
-    gif.onload=()=>{
-      window.clearTimeout(window.__brightIntroTimer);
-      window.__brightIntroTimer=window.setTimeout(showProjectTitle,4320);
-    };
-    gif.onerror=()=>{
-      window.clearTimeout(window.__brightIntroTimer);
-      window.__brightIntroTimer=window.setTimeout(showProjectTitle,4320);
-    };
-    gif.src=base+'?intro='+Date.now();
-  }else{
-    window.__brightIntroTimer=window.setTimeout(showProjectTitle,4320);
-  }
+  window.__brightIntroTimer=window.setTimeout(showProjectTitle,4320);
 }
 function startBrightProject(){['project-intro','project-title-screen','project-epilogue'].forEach(id=>{const el=document.getElementById(id);if(el)el.style.display='none';});const story=document.getElementById('story-screen');if(story)story.style.display='flex';}
 function startBrightProjectGame(){
