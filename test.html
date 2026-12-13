@@ -1774,6 +1774,10 @@ window.addEventListener('DOMContentLoaded',()=>{playProjectIntro();});
 
 
         const visualTestMode = new URLSearchParams(window.location.search).get('test') === 'true';
+        // ?arTest=true enables the complete real AR capsule-opening flow for testing,
+        // while bypassing only GPS/distance/previously-opened restrictions and avoiding persistent capsule collection changes.
+        const capsuleARTestMode = new URLSearchParams(window.location.search).get('arTest') === 'true';
+        window.brightCapsuleARTestMode = capsuleARTestMode;
 
         let lv2DissolveTimer = null;
 
@@ -2863,6 +2867,14 @@ window.addEventListener('DOMContentLoaded',()=>{playProjectIntro();});
                 // GPS로 해당 타임캡슐 15m 이내에 접근한 경우에만 클릭하여 개봉할 수 있습니다.
                 marker.on('click', function() {
                     const latestAlbum = getAlbum();
+                    if (capsuleARTestMode) {
+                        activeCapsule = cap;
+                        const discovery = document.getElementById('discovery-modal');
+                        if (discovery) discovery.style.display = 'block';
+                        const guide = document.getElementById('guide-banner');
+                        if (guide) guide.textContent = 'AR 개봉 테스트: ' + (cap.title || '타임캡슐') + ' 선택됨 · AR로 타임캡슐 열기를 눌러주세요.';
+                        return;
+                    }
                     if (isCapsuleCollected(cap.id) || latestAlbum.some(item => String(item.id ?? '') === String(cap.id ?? ''))) {
                         activeCapsule = cap;
                         openCollectedCapsulePhoto(cap);
@@ -4793,55 +4805,69 @@ async function submitPersonalMonument(){
   }
 }
 
+if(capsuleARTestMode){
+  window.addEventListener('DOMContentLoaded',()=>{
+    if(document.getElementById('bright-ar-test-banner')) return;
+    const banner=document.createElement('div');
+    banner.id='bright-ar-test-banner';
+    banner.textContent='AR 타임캡슐 개봉 테스트 모드 · 실제 AR 개봉 화면을 실행합니다. GPS·거리·필름 조건은 우회하며 실제 수집·앨범 기록은 변경하지 않습니다.';
+    banner.style.cssText='position:fixed;z-index:100000;top:10px;left:10px;right:10px;padding:11px 14px;border:1px solid rgba(120,190,255,.65);border-radius:12px;background:rgba(5,22,45,.92);color:#eaf6ff;font:600 13px/1.5 sans-serif;text-align:center;box-shadow:0 4px 18px #0005;pointer-events:none;';
+    document.body.appendChild(banner);
+  });
+}
+
 async function openCapsuleAR(){
   if(!activeCapsule){alert('먼저 타임캡슐을 선택해 주세요.');return;}
-  // 개봉 완료 캡슐은 현장 AR을 다시 실행하지 않고, 게임 화면의 보관 기록지만 엽니다.
-  if(isCapsuleCollected(activeCapsule.id) || getAlbum().some(item => String(item.id ?? '') === String(activeCapsule.id ?? ''))){
-    const alreadyOpened = activeCapsule;
-    closeModal('discovery-modal');
-    activeCapsule = null;
-    openCollectedCapsulePhoto(alreadyOpened);
-    return;
+  // Test mode opens the actual AR page and its 3D opening sequence, but does not
+  // mark the capsule collected or alter album/progress records.
+  if(!capsuleARTestMode){
+    if(isCapsuleCollected(activeCapsule.id) || getAlbum().some(item => String(item.id ?? '') === String(activeCapsule.id ?? ''))){
+      const alreadyOpened = activeCapsule;
+      closeModal('discovery-modal');
+      activeCapsule = null;
+      openCollectedCapsulePhoto(alreadyOpened);
+      return;
+    }
+    if(typeof isFirstGPS!=='undefined' && isFirstGPS){alert('현재 위치를 확인하는 중입니다. GPS 위치 확인 후 다시 시도해 주세요.');return;}
+    const dist=getDistanceFromLatLonInMeters(currentLat,currentLon,Number(activeCapsule.lat),Number(activeCapsule.lon));
+    if(!Number.isFinite(dist)||dist>15){alert('타임캡슐 위치에서 15m 이내에 도착해야 현장 AR을 열 수 있습니다. 현재 거리: 약 '+Math.round(dist)+'m');return;}
   }
-  if(typeof isFirstGPS!=='undefined' && isFirstGPS){alert('현재 위치를 확인하는 중입니다. GPS 위치 확인 후 다시 시도해 주세요.');return;}
-  const dist=getDistanceFromLatLonInMeters(currentLat,currentLon,Number(activeCapsule.lat),Number(activeCapsule.lon));
-  if(!Number.isFinite(dist)||dist>15){alert('타임캡슐 위치에서 15m 이내에 도착해야 현장 AR을 열 수 있습니다. 현재 거리: 약 '+Math.round(dist)+'m');return;}
   const overlay=document.getElementById('capsule-ar-overlay');
   const frame=document.getElementById('capsule-ar-frame');
   if(!overlay||!frame){alert('3D AR 화면을 불러올 수 없습니다.');return;}
   const photoUrl=resolveCapsulePhotoUrl(activeCapsule);
   if(!photoUrl){alert('이 타임캡슐에는 사진 주소가 등록되어 있지 않습니다.');return;}
 
-  // 현장 AR을 처음 열면 타임캡슐을 발견 완료 처리합니다.
-  // 이후 지도에서는 크리스털 대신 빛의 흔적만 남고, 그 흔적을 누르면 기록지를 다시 볼 수 있습니다.
-  const wasCollected=isCapsuleCollected(activeCapsule.id) || getAlbum().some(item=>item.id===activeCapsule.id);
-  if(!wasCollected){
-    saveCollectedCapsuleRecord(activeCapsule);
-    const album=getAlbum();
-    if(!album.some(item=>item.id===activeCapsule.id)){
-      album.push({
-        id:activeCapsule.id,
-        title:activeCapsule.title||'광명의 기억',
-        region:activeCapsule.region||'',
-        photoYear:activeCapsule.photoYear||'',
-        date:new Date().toLocaleDateString(),
-        url:photoUrl,
-        desc:activeCapsule.desc||''
-      });
-      localStorage.setItem('gwangmyeong_album',JSON.stringify(album));
+  if(!capsuleARTestMode){
+    const wasCollected=isCapsuleCollected(activeCapsule.id) || getAlbum().some(item=>item.id===activeCapsule.id);
+    if(!wasCollected){
+      saveCollectedCapsuleRecord(activeCapsule);
+      const album=getAlbum();
+      if(!album.some(item=>item.id===activeCapsule.id)){
+        album.push({
+          id:activeCapsule.id,
+          title:activeCapsule.title||'광명의 기억',
+          region:activeCapsule.region||'',
+          photoYear:activeCapsule.photoYear||'',
+          date:new Date().toLocaleDateString(),
+          url:photoUrl,
+          desc:activeCapsule.desc||''
+        });
+        localStorage.setItem('gwangmyeong_album',JSON.stringify(album));
+      }
+      renderAllMarkers();
+      updateProjectProgressUI();
     }
-    renderAllMarkers();
-    updateProjectProgressUI();
   }
 
-  // 운영 모드: 검증된 AR 기록지에 필요한 캡슐 정보를 전달합니다.
   const arQuery=new URLSearchParams({
     title:activeCapsule.title||'타임캡슐',
     capsuleId:activeCapsule.id||'',
     photoUrl:photoUrl,
     photoYear:activeCapsule.photoYear||'',
     region:activeCapsule.region||'',
-    desc:activeCapsule.desc||''
+    desc:activeCapsule.desc||'',
+    test:capsuleARTestMode?'true':'false'
   });
   frame.src='./ar/index.html?'+arQuery.toString();
   overlay.style.display='block';
