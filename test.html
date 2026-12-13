@@ -1511,11 +1511,8 @@ html body #project-intro .mobile-title-copy p{
     <div id="film-data-diagnostic" style="display:none;position:fixed;z-index:2147483647;left:12px;top:88px;max-width:calc(100vw - 24px);padding:12px 15px;border:2px solid #55dcff;border-radius:12px;background:rgba(5,15,35,.97);color:#fff;font: bold 13px/1.65 sans-serif;box-shadow:0 4px 20px #0008;pointer-events:none;white-space:pre-line"></div>
 
     <!-- 테스트 모드: URL에 ?test=true 를 붙였을 때만 표시됩니다. 자원/도감/Firebase 데이터는 변경하지 않습니다. -->
-    <div id="visual-test-panel" aria-label="시각 효과 테스트">
-        <div class="visual-test-title">시각 효과 테스트 <span>TEST</span></div>
-        <button type="button" onclick="previewCapsuleOpening()">LV.1 타임캡슐 개방</button>
-        <button type="button" onclick="previewLv2Dissolve()">LV.2 패널 소멸 · 기억 공개</button>
-        <div class="visual-test-note">미리보기 전용 · 실제 수집 수량과 Firebase 데이터는 변경되지 않습니다.</div>
+    <!-- 시각 효과 테스트 패널 제거: AR 테스트는 URL의 ?test=true로 유지합니다. -->
+
     </div>
 
     <!-- 상단 상태바 -->
@@ -1774,10 +1771,8 @@ window.addEventListener('DOMContentLoaded',()=>{playProjectIntro();});
 
 
         const visualTestMode = new URLSearchParams(window.location.search).get('test') === 'true';
-        // ?arTest=true enables the complete real AR capsule-opening flow for testing,
-        // while bypassing only GPS/distance/previously-opened restrictions and avoiding persistent capsule collection changes.
-        const capsuleARTestMode = new URLSearchParams(window.location.search).get('arTest') === 'true';
-        window.brightCapsuleARTestMode = capsuleARTestMode;
+        // ?test=true는 AR 개봉 테스트 전용입니다. 실제 수집·앨범 기록은 변경하지 않습니다.
+        const capsuleARTestMode = visualTestMode;
 
         let lv2DissolveTimer = null;
 
@@ -2068,9 +2063,6 @@ window.addEventListener('DOMContentLoaded',()=>{playProjectIntro();});
 
         window.addEventListener('DOMContentLoaded', (event) => {
             const urlParams = new URLSearchParams(window.location.search);
-            if (visualTestMode) {
-                document.getElementById('visual-test-panel').style.display = 'block';
-            }
             // 관리자 권한은 URL이 아니라 Firebase Authentication Custom Claim으로만 부여합니다.
             loadUserData();
             initRealtimeData();
@@ -2867,14 +2859,6 @@ window.addEventListener('DOMContentLoaded',()=>{playProjectIntro();});
                 // GPS로 해당 타임캡슐 15m 이내에 접근한 경우에만 클릭하여 개봉할 수 있습니다.
                 marker.on('click', function() {
                     const latestAlbum = getAlbum();
-                    if (capsuleARTestMode) {
-                        activeCapsule = cap;
-                        const discovery = document.getElementById('discovery-modal');
-                        if (discovery) discovery.style.display = 'block';
-                        const guide = document.getElementById('guide-banner');
-                        if (guide) guide.textContent = 'AR 개봉 테스트: ' + (cap.title || '타임캡슐') + ' 선택됨 · AR로 타임캡슐 열기를 눌러주세요.';
-                        return;
-                    }
                     if (isCapsuleCollected(cap.id) || latestAlbum.some(item => String(item.id ?? '') === String(cap.id ?? ''))) {
                         activeCapsule = cap;
                         openCollectedCapsulePhoto(cap);
@@ -4805,29 +4789,18 @@ async function submitPersonalMonument(){
   }
 }
 
-if(capsuleARTestMode){
-  window.addEventListener('DOMContentLoaded',()=>{
-    if(document.getElementById('bright-ar-test-banner')) return;
-    const banner=document.createElement('div');
-    banner.id='bright-ar-test-banner';
-    banner.textContent='AR 타임캡슐 개봉 테스트 모드 · 실제 AR 개봉 화면을 실행합니다. GPS·거리·필름 조건은 우회하며 실제 수집·앨범 기록은 변경하지 않습니다.';
-    banner.style.cssText='position:fixed;z-index:100000;top:10px;left:10px;right:10px;padding:11px 14px;border:1px solid rgba(120,190,255,.65);border-radius:12px;background:rgba(5,22,45,.92);color:#eaf6ff;font:600 13px/1.5 sans-serif;text-align:center;box-shadow:0 4px 18px #0005;pointer-events:none;';
-    document.body.appendChild(banner);
-  });
-}
-
 async function openCapsuleAR(){
   if(!activeCapsule){alert('먼저 타임캡슐을 선택해 주세요.');return;}
-  // Test mode opens the actual AR page and its 3D opening sequence, but does not
-  // mark the capsule collected or alter album/progress records.
+  // 테스트 모드에서는 이미 개봉한 캡슐도 실제 AR 화면을 다시 실행할 수 있습니다.
+  if(!capsuleARTestMode && (isCapsuleCollected(activeCapsule.id) || getAlbum().some(item => String(item.id ?? '') === String(activeCapsule.id ?? '')))){
+    const alreadyOpened = activeCapsule;
+    closeModal('discovery-modal');
+    activeCapsule = null;
+    openCollectedCapsulePhoto(alreadyOpened);
+    return;
+  }
+  // 운영 모드에만 GPS 및 현장 거리 조건을 적용합니다.
   if(!capsuleARTestMode){
-    if(isCapsuleCollected(activeCapsule.id) || getAlbum().some(item => String(item.id ?? '') === String(activeCapsule.id ?? ''))){
-      const alreadyOpened = activeCapsule;
-      closeModal('discovery-modal');
-      activeCapsule = null;
-      openCollectedCapsulePhoto(alreadyOpened);
-      return;
-    }
     if(typeof isFirstGPS!=='undefined' && isFirstGPS){alert('현재 위치를 확인하는 중입니다. GPS 위치 확인 후 다시 시도해 주세요.');return;}
     const dist=getDistanceFromLatLonInMeters(currentLat,currentLon,Number(activeCapsule.lat),Number(activeCapsule.lon));
     if(!Number.isFinite(dist)||dist>15){alert('타임캡슐 위치에서 15m 이내에 도착해야 현장 AR을 열 수 있습니다. 현재 거리: 약 '+Math.round(dist)+'m');return;}
@@ -4838,12 +4811,13 @@ async function openCapsuleAR(){
   const photoUrl=resolveCapsulePhotoUrl(activeCapsule);
   if(!photoUrl){alert('이 타임캡슐에는 사진 주소가 등록되어 있지 않습니다.');return;}
 
+  // 운영 모드에서만 실제 발견/앨범 기록을 변경합니다. 테스트 모드는 AR 화면만 실행합니다.
   if(!capsuleARTestMode){
-    const wasCollected=isCapsuleCollected(activeCapsule.id) || getAlbum().some(item=>item.id===activeCapsule.id);
+    const wasCollected=isCapsuleCollected(activeCapsule.id) || getAlbum().some(item=>String(item.id)===String(activeCapsule.id));
     if(!wasCollected){
       saveCollectedCapsuleRecord(activeCapsule);
       const album=getAlbum();
-      if(!album.some(item=>item.id===activeCapsule.id)){
+      if(!album.some(item=>String(item.id)===String(activeCapsule.id))){
         album.push({
           id:activeCapsule.id,
           title:activeCapsule.title||'광명의 기억',
@@ -4862,7 +4836,7 @@ async function openCapsuleAR(){
 
   const arQuery=new URLSearchParams({
     title:activeCapsule.title||'타임캡슐',
-    capsuleId:activeCapsule.id||'',
+    capsuleId:String(activeCapsule.id||''),
     photoUrl:photoUrl,
     photoYear:activeCapsule.photoYear||'',
     region:activeCapsule.region||'',
