@@ -785,7 +785,7 @@
 .archive-record-date small{display:block;font-size:11px}
 #archive-record-desc{font-size:clamp(13px,3.3vw,16px);line-height:1.75;white-space:pre-wrap;margin:12px 0 30px}
 .archive-record-foot{position:absolute;bottom:0;left:0;font-size:9px;font-style:italic;letter-spacing:.04em;color:#856b49}
-#archive-record-guestbook h2{font-size:clamp(17px,4.2vw,22px);font-weight:500;margin:10px 0 8px;border-bottom:1px solid #a88b62;padding-bottom:9px}
+#archive-record-back h2{font-size:clamp(17px,4.2vw,22px);font-weight:500;margin:10px 0 8px;border-bottom:1px solid #a88b62;padding-bottom:9px}
 .archive-record-intro{font-size:12px;line-height:1.6;margin:0 0 12px;color:#715b3e}
 .archive-record-memory-list{max-height:48vh;overflow:auto;font-size:13px;line-height:1.65}
 .archive-record-memory-list .capsule-memory-item{padding:9px 0;border-bottom:1px solid rgba(120,88,50,.25);color:#382918}
@@ -1756,80 +1756,6 @@ window.addEventListener('DOMContentLoaded',()=>{playProjectIntro();});
         const db = firebase.firestore();
         const storage = firebase.storage();
 
-        // AR iframe과 타임캡슐 흔적 기록지가 함께 사용하는 방명록 저장소.
-        // 읽기는 공개, 작성·수정·삭제는 Firebase 로그인 계정 UID 소유권으로 제한합니다.
-        window.addEventListener('message', async (event) => {
-            if (event.origin !== location.origin || !event.data || event.data.channel !== 'bright-guestbook') return;
-            const { requestId, action, capsuleId, payload } = event.data;
-            if (!requestId || !capsuleId || !event.source) return;
-            const reply = (ok, data, error) => event.source.postMessage({
-                channel: 'bright-guestbook', responseTo: requestId, ok, data: data ?? null, error: error || ''
-            }, event.origin);
-            try {
-                const collection = db.collection('capsule_memories');
-                const user = firebase.auth().currentUser;
-                const isAdmin = !!(user && user.getIdTokenResult && (await user.getIdTokenResult()).claims.admin === true);
-                if (action === 'list') {
-                    const snap = await collection.where('capsuleId', '==', String(capsuleId)).get();
-                    const rows = [];
-                    snap.forEach(doc => rows.push({ ...doc.data(), id: doc.id }));
-                    reply(true, rows);
-                    return;
-                }
-                if (!user) throw new Error('방명록 작성과 관리는 Google 또는 이메일 계정으로 로그인한 후 이용할 수 있습니다.');
-                if (action === 'add') {
-                    const safe = { ...payload, capsuleId: String(capsuleId), status: 'published', ownerUid: user.uid, authorId: user.uid };
-                    delete safe.id; delete safe.password;
-                    if (!safe.author) safe.author = safe.name || user.displayName || '참여자';
-                    if (!safe.name) safe.name = safe.author;
-                    if (!safe.text) safe.text = safe.message || '';
-                    if (!safe.message) safe.message = safe.text;
-                    const ref = await collection.add(safe);
-                    reply(true, { ...safe, id: ref.id });
-                } else if (action === 'migrate') {
-                    const rows = Array.isArray(payload?.entries) ? payload.entries : [];
-                    const batch = db.batch();
-                    let migrated = 0;
-                    for (const row of rows.slice(0, 200)) {
-                        if (!row?.id) continue;
-                        const ref = collection.doc(String(row.id));
-                        const existing = await ref.get();
-                        if (existing.exists) continue;
-                        const safe = { ...row, capsuleId: String(capsuleId), status: 'published', ownerUid: user.uid, authorId: user.uid };
-                        delete safe.id; delete safe.password;
-                        if (!safe.author) safe.author = safe.name || user.displayName || '참여자';
-                        if (!safe.name) safe.name = safe.author;
-                        if (!safe.text) safe.text = safe.message || '';
-                        if (!safe.message) safe.message = safe.text;
-                        batch.set(ref, safe); migrated++;
-                    }
-                    if (migrated) await batch.commit();
-                    reply(true, { migrated });
-                } else if (action === 'update' || action === 'delete') {
-                    const id = String(payload?.id || '');
-                    if (!id) throw new Error('기록 ID가 없습니다.');
-                    const ref = collection.doc(id);
-                    const doc = await ref.get();
-                    if (!doc.exists || String(doc.data().capsuleId) !== String(capsuleId)) throw new Error('해당 타임캡슐의 기록을 찾을 수 없습니다.');
-                    const data = doc.data() || {};
-                    if (!isAdmin && data.ownerUid !== user.uid) throw new Error('본인이 작성한 기록만 수정하거나 삭제할 수 있습니다.');
-                    if (action === 'delete') {
-                        await ref.delete();
-                        reply(true, { id });
-                    } else {
-                        const patch = { ...payload }; delete patch.id; delete patch.capsuleId; delete patch.ownerUid; delete patch.authorId; delete patch.password;
-                        await ref.update(patch);
-                        reply(true, { ...data, ...patch, id });
-                    }
-                } else {
-                    throw new Error('지원하지 않는 방명록 작업입니다.');
-                }
-            } catch (err) {
-                console.error('[공통 방명록]', err);
-                reply(false, null, err?.message || '방명록 서버 처리에 실패했습니다.');
-            }
-        });
-
         let cachedCapsules = [];
         let cachedFilms = [];
         let isAdminMode = false;
@@ -2545,6 +2471,10 @@ window.addEventListener('DOMContentLoaded',()=>{playProjectIntro();});
         var userMarker = null;
         var capsuleMarkers = {};
         var filmMarkers = {};
+        // 로그인 계정별 획득 필름 ID를 보관합니다. 공용 admin_films 문서는 유저가 삭제하지 않습니다.
+        let collectedFilmIds = new Set();
+        let collectedFilmIdsOwnerUid = null;
+        let filmCollectionLoadToken = 0;
         var tempPickMarker = null;
 
         // 줌 18을 최대 확대, 줌 14부터 숫자 마커로 전환합니다.
@@ -2685,26 +2615,14 @@ window.addEventListener('DOMContentLoaded',()=>{playProjectIntro();});
             return cachedCapsules;
         }
 
-        // 로그인 UID별로 사진첩과 타임캡슐 개봉 기록을 분리합니다.
-        // 비로그인 상태의 임시 기록은 별도 guest 공간에만 저장합니다.
-        function getBrightProgressUid() {
-            return window.brightAuth && window.brightAuth.currentUser
-                ? String(window.brightAuth.currentUser.uid || '') : 'guest';
-        }
-        function getBrightProgressKey(base, uid) {
-            return base + '_' + String(uid || getBrightProgressUid());
-        }
         function getAlbum() {
-            try { return JSON.parse(localStorage.getItem(getBrightProgressKey('gwangmyeong_album')) || '[]'); }
-            catch (e) { console.warn('사진첩 기록을 읽지 못했습니다.', e); return []; }
-        }
-        function saveAlbum(album) {
-            localStorage.setItem(getBrightProgressKey('gwangmyeong_album'), JSON.stringify(Array.isArray(album) ? album : []));
+            return JSON.parse(localStorage.getItem('gwangmyeong_album') || '[]');
         }
 
-        // 개봉 완료 기록도 현재 로그인한 UID의 공간에서만 조회합니다.
+        // 개봉 완료 기록은 사진첩 저장 여부와 별도로 보관합니다.
+        // 수집된 타임캡슐은 지도에서 오브제가 사라지고 빛의 흔적만 남습니다.
         function getCollectedCapsuleRecords() {
-            try { return JSON.parse(localStorage.getItem(getBrightProgressKey('gwangmyeong_collected_capsules')) || '[]'); }
+            try { return JSON.parse(localStorage.getItem('gwangmyeong_collected_capsules') || '[]'); }
             catch (e) { console.warn('수집 타임캡슐 기록을 읽지 못했습니다.', e); return []; }
         }
         function isCapsuleCollected(capsuleId) {
@@ -2723,7 +2641,7 @@ window.addEventListener('DOMContentLoaded',()=>{playProjectIntro();});
                     capsuleLevel: capsule.capsuleLevel === 'lv2' ? 'lv2' : 'lv1',
                     collectedAt: new Date().toISOString()
                 });
-                localStorage.setItem(getBrightProgressKey('gwangmyeong_collected_capsules'), JSON.stringify(records));
+                localStorage.setItem('gwangmyeong_collected_capsules', JSON.stringify(records));
             }
             if (window.brightSyncCapsuleProgress) window.brightSyncCapsuleProgress();
         }
@@ -2975,6 +2893,8 @@ window.addEventListener('DOMContentLoaded',()=>{playProjectIntro();});
 
             // 2. 필름 조각 렌더링
             cachedFilms.forEach(film => {
+                // 관리자에게는 전체 필름을 보여주고, 일반 유저에게는 본인이 획득한 필름을 숨깁니다.
+                if (!isAdminMode && collectedFilmIdsOwnerUid && collectedFilmIds.has(String(film.id))) return;
                 const filmLat = Number(film.lat ?? film.latitude);
                 const filmLon = Number(film.lon ?? film.lng ?? film.longitude);
                 if (!Number.isFinite(filmLat) || !Number.isFinite(filmLon) ||
@@ -2997,20 +2917,61 @@ window.addEventListener('DOMContentLoaded',()=>{playProjectIntro();});
                     marker.bindPopup("미발견 필름 조각");
                 }
                 
-                marker.on('click', function() {
+                marker.on('click', async function() {
                     if (isAdminMode) {
                         if (confirm("🗑️ 이 필름 조각을 삭제하시겠습니까?")) {
-                            db.collection("admin_films").doc(film.id).delete();
+                            try {
+                                await db.collection("admin_films").doc(film.id).delete();
+                            } catch (error) {
+                                console.error('[필름 관리] 삭제 실패:', error);
+                                alert('필름 조각 삭제에 실패했습니다. 관리자 권한과 연결 상태를 확인해 주세요.');
+                            }
                         }
-                    } else {
-                        let dist = getDistanceFromLatLonInMeters(currentLat, currentLon, film.lat, film.lon);
-                        if (dist <= 40) {
-                            collectFilmFragment(1);
-                            alert("💎 크리스털 필름 파편 1개를 수집했습니다!");
-                            db.collection("admin_films").doc(film.id).delete();
-                        } else {
-                            alert("너무 멀리 있습니다! 필름 조각 가까이 다가가세요. (40m 이내)");
+                        return;
+                    }
+
+                    const user = window.brightAuth && window.brightAuth.currentUser;
+                    if (!user) {
+                        alert('필름 조각을 획득하려면 먼저 로그인해 주세요.');
+                        return;
+                    }
+                    if (marker._collecting) return;
+                    const dist = getDistanceFromLatLonInMeters(currentLat, currentLon, film.lat, film.lon);
+                    if (dist > 40) {
+                        alert("너무 멀리 있습니다! 필름 조각 가까이 다가가세요. (40m 이내)");
+                        return;
+                    }
+
+                    marker._collecting = true;
+                    const collectedRef = db.collection('users').doc(user.uid)
+                        .collection('collected_films').doc(String(film.id));
+                    try {
+                        // 서버에 이미 획득 기록이 있는지 먼저 확인해 중복 획득을 차단합니다.
+                        const existing = await collectedRef.get();
+                        if (existing.exists) {
+                            collectedFilmIdsOwnerUid = user.uid;
+                            collectedFilmIds.add(String(film.id));
+                            markersGroup.removeLayer(marker);
+                            delete filmMarkers[film.id];
+                            alert('이미 획득한 필름 조각입니다.');
+                            return;
                         }
+                        await collectedRef.set({
+                            filmId: String(film.id),
+                            uid: user.uid,
+                            collectedAt: firebase.firestore.FieldValue.serverTimestamp()
+                        });
+                        collectedFilmIdsOwnerUid = user.uid;
+                        collectedFilmIds.add(String(film.id));
+                        markersGroup.removeLayer(marker);
+                        delete filmMarkers[film.id];
+                        collectFilmFragment(1);
+                        alert("💎 크리스털 필름 파편 1개를 수집했습니다!");
+                    } catch (error) {
+                        console.error('[필름 획득] 저장 실패:', error);
+                        alert('필름 획득 기록을 저장하지 못했습니다. 네트워크와 Firestore 보안 규칙을 확인해 주세요. 필름 수량은 변경되지 않았습니다.');
+                    } finally {
+                        marker._collecting = false;
                     }
                 });
 
@@ -3932,7 +3893,7 @@ window.addEventListener('DOMContentLoaded',()=>{playProjectIntro();});
             front.style.display=page===0?'block':'none';
             back.style.display=page===1?'block':'none';
             const label=document.getElementById('archive-record-page-label');
-            if(label)label.textContent=page===0?'사진기록 · 1 / 2':'방명록 · 2 / 2';
+            if(label)label.textContent=page===0?'기록 · 1 / 2':'기억 · 2 / 2';
             const list=document.getElementById('capsule-memory-list');
             const target=document.getElementById('archive-record-memory-list');
             if(list&&target)target.innerHTML=list.innerHTML;
@@ -4000,7 +3961,7 @@ window.addEventListener('DOMContentLoaded',()=>{playProjectIntro();});
             };
             try {
                 album.push(photoData);
-                saveAlbum(album);
+                localStorage.setItem('gwangmyeong_album', JSON.stringify(album));
                 renderAllMarkers();
                 const button = document.getElementById('detail-save-album-btn');
                 if (button) {
@@ -4449,14 +4410,14 @@ function startBrightProjectGame(){
     </section>
     <div class="archive-record-controls">
       <button type="button" id="archive-record-prev" onclick="showArchiveRecordPage(0)">‹</button>
-      <span id="archive-record-page-label">사진기록 · 1 / 2</span>
+      <span id="archive-record-page-label">기록 · 1 / 2</span>
       <button type="button" id="archive-record-next" onclick="showArchiveRecordPage(1)">›</button>
     </div>
     <div class="archive-record-actions">
       <button type="button" id="archive-record-memory-btn" onclick="openCapsuleMemoryPanel()">기억 남기기 · 기록 보기</button>
       <button type="button" onclick="closeArchiveRecord()">닫기</button>
     </div>
-    <div class="archive-record-hint" id="archive-record-hint">다음 페이지에서 이 타임캡슐의 방명록을 확인할 수 있습니다.</div>
+    <div class="archive-record-hint" id="archive-record-hint">사진은 눌러서 원본을 확인하세요.</div>
   </div>
 </div>
 
@@ -4559,11 +4520,7 @@ function renderCapsuleMemoryItems(capsuleId,cloudItems=[]){
   const byId=new Map();
   local.forEach(x=>byId.set(x.id,x));
   cloudItems.forEach(x=>byId.set(x.id,x));
-  // 기존 테스트용 '철산교' 예시글은 방명록에 표시하지 않습니다.
-  // 실제 Firestore 원본은 임의 삭제하지 않고 화면 표시에서 제외합니다.
-  const items=[...byId.values()]
-    .filter(item=>!String(item.text||'').includes('철산교'))
-    .sort((a,b)=>String(b.createdAt||'').localeCompare(String(a.createdAt||'')));
+  const items=[...byId.values()].sort((a,b)=>String(b.createdAt||'').localeCompare(String(a.createdAt||'')));
   if(!items.length){
     list.innerHTML='<p style="font-size:12px;color:#789">아직 남겨진 기억이 없습니다. 첫 번째 기록을 남겨보세요.</p>';
     const archiveList=document.getElementById('archive-record-memory-list');
@@ -4596,13 +4553,11 @@ async function submitCapsuleMemory(){
   const textValue=document.getElementById('capsule-memory-text').value.trim();
   if(!textValue){alert('기억이나 추억을 입력해 주세요.');return;}
   const capsule=capsuleMemoryTarget;
-  const signedUser=window.brightAuth&&window.brightAuth.currentUser;
-  if(!signedUser){alert('방명록을 남기려면 먼저 계정으로 로그인해 주세요.');if(window.brightAuth&&window.brightAuth.open)window.brightAuth.open();return;}
-  const item={id:'local_'+Date.now()+'_'+Math.random().toString(36).slice(2,7),capsuleId:capsule.id,capsuleTitle:capsule.title||'',region:capsule.region||'',author:document.getElementById('capsule-memory-author').value.trim()||signedUser.displayName||'참여자',name:document.getElementById('capsule-memory-author').value.trim()||signedUser.displayName||'참여자',text:textValue,message:textValue,createdAt:new Date().toISOString(),date:new Date().toLocaleDateString('ko-KR'),status:'published',ownerUid:signedUser.uid,authorId:signedUser.uid};
+  const item={id:'local_'+Date.now()+'_'+Math.random().toString(36).slice(2,7),capsuleId:capsule.id,capsuleTitle:capsule.title||'',region:capsule.region||'',author:document.getElementById('capsule-memory-author').value.trim()||'익명의 참여자',text:textValue,createdAt:new Date().toISOString(),status:'published'};
   const local=getCapsuleMemoryLocal(capsule.id);local.push(item);setCapsuleMemoryLocal(capsule.id,local);
   const status=document.getElementById('capsule-memory-status');status.textContent='기록을 저장했습니다. 다른 이용자와 공유하려고 서버에도 전송합니다.';
   try{
-    const payload={capsuleId:item.capsuleId,capsuleTitle:item.capsuleTitle,region:item.region,author:item.author,name:item.name,text:item.text,message:item.message,date:item.date,createdAt:item.createdAt,status:'published',ownerUid:item.ownerUid,authorId:item.authorId,replyTo:null};
+    const payload={capsuleId:item.capsuleId,capsuleTitle:item.capsuleTitle,region:item.region,author:item.author,text:item.text,createdAt:item.createdAt,status:'published'};
     const ref=await db.collection('capsule_memories').add(payload);
     item.id=ref.id;item.source='cloud';setCapsuleMemoryLocal(capsule.id,local.map(x=>x.id.startsWith('local_')&&x.text===item.text&&x.createdAt===item.createdAt?item:x));
     status.textContent='저장 및 공유가 완료되었습니다.';
@@ -4868,7 +4823,7 @@ async function openCapsuleAR(){
         url:photoUrl,
         desc:activeCapsule.desc||''
       });
-      saveAlbum(album);
+      localStorage.setItem('gwangmyeong_album',JSON.stringify(album));
     }
     renderAllMarkers();
     updateProjectProgressUI();
@@ -4926,7 +4881,7 @@ async function startMission(){
   const album=getAlbum();
   if(!album.some(x=>x.id===currentMissionCapsule.id)){
     album.push({id:currentMissionCapsule.id,title:currentMissionCapsule.title||'광명의 기억',region:currentMissionCapsule.region||'',photoYear:currentMissionCapsule.photoYear||'',date:new Date().toLocaleDateString(),url:photoUrl,desc:currentMissionCapsule.desc||''});
-    saveAlbum(album);
+    localStorage.setItem('gwangmyeong_album',JSON.stringify(album));
   }
   renderAllMarkers();updateProjectProgressUI();openCapsulePhotoDetail();
 }
@@ -5191,25 +5146,18 @@ window.addEventListener('DOMContentLoaded',()=>{
  async function loadCapsuleProgressForUser(user){
   const ref=store.collection('users').doc(user.uid).collection('progress').doc('capsules');
   const owner=localStorage.getItem(capsuleOwnerKey);
-  const accountAlbumKey=getBrightProgressKey('gwangmyeong_album',user.uid);
-  if(!localStorage.getItem(accountAlbumKey) && owner===user.uid){
-   try{
-    const legacyAlbum=JSON.parse(localStorage.getItem('gwangmyeong_album')||'[]');
-    if(Array.isArray(legacyAlbum)&&legacyAlbum.length) localStorage.setItem(accountAlbumKey,JSON.stringify(legacyAlbum));
-   }catch(e){console.warn('[Bright Progress] 기존 사진첩 이전을 건너뜁니다.',e);}
-  }
   const snap=await ref.get();
   if(snap.exists){
    const data=snap.data()||{};
    const records=Array.isArray(data.records)?data.records:[];
-   localStorage.setItem(getBrightProgressKey('gwangmyeong_collected_capsules',user.uid),JSON.stringify(records));
+   localStorage.setItem('gwangmyeong_collected_capsules',JSON.stringify(records));
   }else{
    let records=[];
    if(!owner||owner===user.uid){
-    try{records=JSON.parse(localStorage.getItem(getBrightProgressKey('gwangmyeong_collected_capsules',user.uid))||'[]');}catch(e){}
+    try{records=JSON.parse(localStorage.getItem('gwangmyeong_collected_capsules')||'[]');}catch(e){}
    }
    await ref.set({uid:user.uid,records,schemaVersion:1,createdAt:firebase.firestore.FieldValue.serverTimestamp(),updatedAt:firebase.firestore.FieldValue.serverTimestamp()},{merge:true});
-   localStorage.setItem(getBrightProgressKey('gwangmyeong_collected_capsules',user.uid),JSON.stringify(records));
+   localStorage.setItem('gwangmyeong_collected_capsules',JSON.stringify(records));
   }
   localStorage.setItem(capsuleOwnerKey,user.uid);
  }
@@ -5218,12 +5166,21 @@ window.addEventListener('DOMContentLoaded',()=>{
   if(!user||localStorage.getItem(capsuleOwnerKey)!==user.uid)return;
   try{
    let records=[];
-   try{records=JSON.parse(localStorage.getItem(getBrightProgressKey('gwangmyeong_collected_capsules',user.uid))||'[]');}catch(e){}
+   try{records=JSON.parse(localStorage.getItem('gwangmyeong_collected_capsules')||'[]');}catch(e){}
    await store.collection('users').doc(user.uid).collection('progress').doc('capsules').set({
     uid:user.uid,records,schemaVersion:1,updatedAt:firebase.firestore.FieldValue.serverTimestamp()
    },{merge:true});
   }catch(e){console.error('[Bright Progress] 타임캡슐 기록 서버 저장 실패:',e);}
  };
+ async function loadCollectedFilmIdsForUser(user){
+  const token=++filmCollectionLoadToken;
+  collectedFilmIdsOwnerUid=user.uid;
+  const snapshot=await store.collection('users').doc(user.uid).collection('collected_films').get();
+  if(token!==filmCollectionLoadToken || !auth.currentUser || auth.currentUser.uid!==user.uid)return;
+  collectedFilmIds=new Set(snapshot.docs.map(doc=>String(doc.id)));
+  if(typeof renderAllMarkers==='function')renderAllMarkers();
+ }
+
  auth.onAuthStateChanged(async user=>{
   if(user){
    let claims={};
@@ -5233,10 +5190,10 @@ window.addEventListener('DOMContentLoaded',()=>{
    if(typeof window.setBrightAdminMode==='function')window.setBrightAdminMode(admin);
    account.classList.add('is-signed-in');label.textContent=user.displayName||user.email||'로그인됨';$('bright-auth-form').style.display='none';$('bright-auth-user').style.display='block';$('bright-auth-user-name').textContent=user.displayName||'참여자';$('bright-auth-user-email').textContent=user.email||'';
    await finishSignIn(user);
-   try{await loadFilmProgressForUser(user);await loadCapsuleProgressForUser(user);if(typeof renderAllMarkers==='function')renderAllMarkers();if(typeof updateProjectProgressUI==='function')updateProjectProgressUI();status('로그인 및 필름·타임캡슐 기록을 불러왔습니다.');}
+   try{await loadFilmProgressForUser(user);await loadCollectedFilmIdsForUser(user);await loadCapsuleProgressForUser(user);status('로그인 및 필름·타임캡슐 기록을 불러왔습니다.');}
    catch(e){console.error('[Bright Progress] 계정 기록 불러오기 실패:',e);status('로그인은 되었지만 필름 기록을 불러오지 못했습니다. Firestore 규칙을 확인해 주세요.');}
   }
-  else{window.brightMonumentTestAccess=false;if(typeof window.setBrightAdminMode==='function')window.setBrightAdminMode(false);account.classList.remove('is-signed-in');label.textContent='로그인';$('bright-auth-form').style.display='block';$('bright-auth-user').style.display='none';}
+  else{filmCollectionLoadToken++;collectedFilmIds=new Set();collectedFilmIdsOwnerUid=null;if(typeof renderAllMarkers==='function')renderAllMarkers();window.brightMonumentTestAccess=false;if(typeof window.setBrightAdminMode==='function')window.setBrightAdminMode(false);account.classList.remove('is-signed-in');label.textContent='로그인';$('bright-auth-form').style.display='block';$('bright-auth-user').style.display='none';}
  });
  window.brightAuth={get currentUser(){return auth.currentUser;},open,signOut:()=>auth.signOut()};
 })();
