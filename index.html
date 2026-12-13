@@ -2139,13 +2139,19 @@ window.addEventListener('DOMContentLoaded',()=>{playProjectIntro();});
         class CompatMarkerGroup {
             constructor() { this.items = []; this._map = null; }
             addLayer(marker) {
-                this.items.push(marker);
+                if (!this.items.includes(marker)) this.items.push(marker);
                 if (this._map) marker.addTo(this._map);
                 return this;
             }
+            // Leaflet.markerClusterGroup 호환: 획득한 필름 마커를 그룹과 지도에서 함께 제거합니다.
+            removeLayer(marker) {
+                const index = this.items.indexOf(marker);
+                if (index !== -1) this.items.splice(index, 1);
+                if (marker && typeof marker.remove === 'function') marker.remove();
+                return this;
+            }
             clearLayers() {
-                this.items.forEach(marker => marker.remove());
-                this.items = [];
+                this.items.slice().forEach(marker => this.removeLayer(marker));
                 return this;
             }
             addTo(target) {
