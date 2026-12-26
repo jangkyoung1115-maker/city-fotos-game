@@ -739,34 +739,32 @@
 
 <style id="archive-record-overlay-style">
 #archive-record-overlay{font-family:Georgia,"Noto Serif KR",serif;z-index:19990}
-.archive-record-paper{position:relative;width:min(94vw,560px);height:min(70vh,690px);min-height:470px;max-height:760px;overflow:hidden;box-sizing:border-box;color:#49351f;filter:drop-shadow(0 16px 35px rgba(0,0,0,.42))}
-.archive-record-flip-stage{position:absolute;inset:0;perspective:1400px}
-.archive-record-flipper{position:relative;width:100%;height:100%;transform-style:preserve-3d;transition:transform .72s cubic-bezier(.2,.72,.25,1)}
-.archive-record-paper.is-back .archive-record-flipper{transform:rotateY(180deg)}
-.archive-record-page{position:absolute;inset:0;width:100%;height:100%;box-sizing:border-box;padding:7% 7% 9%;overflow-y:auto;overflow-x:hidden;background:transparent url("./ar/assets/archive_page_paper.png") center/100% 100% no-repeat;backface-visibility:hidden;-webkit-backface-visibility:hidden}
-#archive-record-front{transform:rotateY(0deg)}
-#archive-record-back{transform:rotateY(180deg)}
-.archive-record-photo-frame{width:100%;height:clamp(150px,27vh,245px);display:flex;align-items:center;justify-content:center;margin:0 auto 12px}
-.archive-record-photo-frame img{max-width:100%;max-height:100%;object-fit:contain;border:5px solid rgba(255,250,236,.88);box-shadow:0 2px 9px #6d512833}
-.archive-record-heading{display:flex;justify-content:space-between;align-items:flex-start;gap:10px;border-bottom:1px solid rgba(108,78,43,.45);padding-bottom:8px}
-.archive-record-heading h2{font-size:clamp(17px,4.2vw,23px);font-weight:500;margin:0;line-height:1.3;overflow-wrap:anywhere}
-.archive-record-date{text-align:right;flex:0 0 auto;font-size:clamp(11px,2.9vw,13px);line-height:1.45}
-.archive-record-date small{display:block;font-size:clamp(10px,2.6vw,11px)}
-#archive-record-desc{font-size:clamp(12px,3.1vw,15px);line-height:1.65;white-space:pre-wrap;overflow-wrap:anywhere;margin:10px 0 28px}
-.archive-record-foot{position:absolute;bottom:4%;left:7%;font-size:9px;font-style:italic;letter-spacing:.04em;color:#856b49}
-#archive-record-back h2{font-size:clamp(17px,4.2vw,22px);font-weight:500;margin:0 0 9px;border-bottom:1px solid #a88b62;padding-bottom:9px}
-.archive-record-intro{font-size:clamp(11px,2.9vw,13px);line-height:1.5;margin:0 0 12px;color:#715b3e;overflow-wrap:anywhere}
-.archive-record-memory-list{max-height:calc(100% - 105px);overflow-y:auto;font-size:clamp(11px,2.9vw,13px);line-height:1.55;padding-bottom:22px}
-.archive-record-memory-list .capsule-memory-item{padding:8px 0;border-bottom:1px solid rgba(120,88,50,.25);color:#382918;overflow-wrap:anywhere}
-.archive-record-memory-list .capsule-memory-meta{font-size:10px;color:#806c50;margin-top:3px}
-.archive-record-controls{display:flex;align-items:center;justify-content:space-between;margin:9px 0 7px;pointer-events:none}
-.archive-record-controls button{pointer-events:auto;border:0;background:rgba(90,65,36,.10);color:#654728;font-size:17px;line-height:1;width:27px;height:27px;padding:0;border-radius:50%;display:flex;align-items:center;justify-content:center}
-#archive-record-page-label{font-size:0;color:transparent}
-.archive-record-actions{display:flex;gap:7px;justify-content:center;flex-wrap:wrap}
-.archive-record-actions button{border:1px solid #98764c;border-radius:20px;background:rgba(255,248,230,.9);color:#4b351e;padding:9px 12px;font-size:12px;font-weight:600}
-.archive-record-hint{text-align:center;font-size:10px;color:#846c4a;margin-top:7px}
-@media(max-height:700px){.archive-record-paper{height:64vh;min-height:410px}.archive-record-photo-frame{height:22vh}.archive-record-page{padding-top:5%;padding-bottom:8%}}
-@media(max-width:380px){.archive-record-paper{width:94vw}.archive-record-page{padding-left:6%;padding-right:6%}.archive-record-photo-frame{height:22vh}}
+.archive-record-paper{position:relative;width:min(92vw,560px);height:min(86vh,820px);min-height:540px;max-height:86vh;overflow:hidden;box-sizing:border-box;color:#49351f;background:transparent url("./ar/assets/archive_page_paper.png") center/100% 100% no-repeat;filter:drop-shadow(0 16px 35px rgba(0,0,0,.42));}
+.archive-record-flip-stage{position:absolute;inset:0;perspective:1400px;}
+.archive-record-flipper{position:relative;width:100%;height:100%;transform-style:preserve-3d;transition:transform .72s cubic-bezier(.2,.72,.25,1);}
+.archive-record-paper.is-back .archive-record-flipper{transform:rotateY(180deg);}
+.archive-record-page{position:absolute;inset:0;width:100%;height:100%;box-sizing:border-box;padding:5.5% 7% 7%;overflow:hidden;background:transparent;backface-visibility:hidden;-webkit-backface-visibility:hidden;}
+#archive-record-front{transform:rotateY(0deg);}
+#archive-record-back{transform:rotateY(180deg);}
+.archive-record-photo-frame{width:100%;height:min(38vh,300px);flex:0 0 auto;display:flex;align-items:center;justify-content:center;margin:0 auto 2.5%;}
+.archive-record-photo-frame img{max-width:100%;max-height:100%;object-fit:contain;border:5px solid rgba(255,250,236,.92);box-shadow:0 2px 9px #6d512833;cursor:zoom-in;}
+.archive-record-heading{display:flex;justify-content:space-between;align-items:flex-start;gap:10px;border-bottom:1px solid rgba(108,78,43,.45);padding-bottom:2.2%;}
+.archive-record-heading h2{font-size:clamp(18px,4.5vw,24px);font-weight:500;margin:0;line-height:1.35;overflow-wrap:anywhere;}
+.archive-record-date{text-align:right;flex:0 0 auto;font-size:clamp(12px,3.1vw,14px);line-height:1.5;}
+.archive-record-date small{display:block;font-size:clamp(10px,2.7vw,12px);}
+#archive-record-desc{font-size:clamp(13px,3.3vw,16px);line-height:1.65;white-space:pre-wrap;overflow-wrap:anywhere;margin:2.4% 0 0;max-height:17%;overflow:auto;}
+.archive-record-foot{position:absolute;left:7%;bottom:15%;font-size:9px;font-style:italic;letter-spacing:.04em;color:#856b49;}
+.archive-record-actions{position:absolute;left:5%;right:5%;bottom:7%;display:flex;gap:8px;justify-content:center;align-items:center;flex-wrap:wrap;}
+.archive-record-actions button{border:1px solid #98764c;border-radius:22px;background:rgba(255,248,230,.9);color:#4b351e;padding:10px 13px;font-size:clamp(11px,3vw,13px);font-weight:600;min-height:40px;}
+#archive-record-back h2{font-size:clamp(18px,4.5vw,23px);font-weight:500;margin:0 0 2%;border-bottom:1px solid #a88b62;padding-bottom:2.5%;}
+.archive-record-intro{font-size:clamp(11px,2.9vw,13px);line-height:1.55;margin:0 0 3%;color:#715b3e;}
+.archive-record-memory-list{height:62%;overflow-y:auto;overscroll-behavior:contain;font-size:clamp(12px,3vw,14px);line-height:1.6;padding:0 1% 2%;}
+.archive-record-memory-list .capsule-memory-item{padding:9px 0;border-bottom:1px solid rgba(120,88,50,.25);color:#382918;overflow-wrap:anywhere;}
+.archive-record-memory-list .capsule-memory-meta{font-size:10px;color:#806c50;margin-top:3px;}
+.archive-record-back-actions{position:absolute;left:5%;right:5%;bottom:7%;display:flex;gap:8px;justify-content:center;flex-wrap:wrap;}
+.archive-record-back-actions button{border:1px solid #98764c;border-radius:22px;background:rgba(255,248,230,.9);color:#4b351e;padding:10px 14px;font-size:clamp(11px,3vw,13px);font-weight:600;min-height:40px;}
+@media(max-height:700px){.archive-record-paper{height:84vh;min-height:450px}.archive-record-page{padding-top:4.5%}.archive-record-photo-frame{height:min(32vh,240px)}.archive-record-memory-list{height:58%}}
+@media(max-width:380px){.archive-record-paper{width:94vw}.archive-record-page{padding-left:6%;padding-right:6%}.archive-record-actions button,.archive-record-back-actions button{padding:8px 10px;}}
 </style>
 
 </style>
@@ -3823,13 +3821,11 @@ window.addEventListener('DOMContentLoaded',()=>{playProjectIntro();});
         }
 
         function showArchiveRecordPage(page){
+            const paper=document.querySelector('#archive-record-overlay .archive-record-paper');
             const front=document.getElementById('archive-record-front');
             const back=document.getElementById('archive-record-back');
-            if(!front||!back)return;
-            const paper=document.querySelector('#archive-record-overlay .archive-record-paper');
-            if(paper)paper.classList.toggle('is-back',page===1);
-            const label=document.getElementById('archive-record-page-label');
-            if(label)label.textContent=page===0?'사진':'이 장소의 기억';
+            if(!paper||!front||!back)return;
+            paper.classList.toggle('is-back',Number(page)===1);
             const list=document.getElementById('capsule-memory-list');
             const target=document.getElementById('archive-record-memory-list');
             if(list&&target)target.innerHTML=list.innerHTML;
@@ -3846,12 +3842,14 @@ window.addEventListener('DOMContentLoaded',()=>{playProjectIntro();});
             const viewer=document.getElementById('archive-photo-lightbox');
             const image=document.getElementById('archive-photo-lightbox-image');
             if(!viewer||!image)return;
-            image.src=src;viewer.style.display='flex';
+            image.src=src;
+            viewer.style.display='flex';
         }
         function closeArchiveRecordPhoto(){
             const viewer=document.getElementById('archive-photo-lightbox');
             const image=document.getElementById('archive-photo-lightbox-image');
-            if(viewer)viewer.style.display='none';if(image)image.removeAttribute('src');
+            if(viewer)viewer.style.display='none';
+            if(image)image.removeAttribute('src');
         }
 
         function openCapsulePhotoDetail() {
@@ -4329,29 +4327,44 @@ function startBrightProjectGame(){
 </div>
 
 
-<!-- 발견한 타임캡슐: 카메라 AR 없이 게임 화면 위에서 열람하는 기록지 -->
-<div id="archive-record-overlay" style="display:none;position:fixed;inset:0;z-index:19990;background:rgba(8,13,22,.78);align-items:center;justify-content:center;padding:18px 14px;box-sizing:border-box">
-  <div class="archive-record-paper" role="dialog" aria-modal="true" aria-label="타임캡슐 사진과 장소의 기억">
-    <div class="archive-record-flip-stage"><div class="archive-record-flipper">
-      <section id="archive-record-front" class="archive-record-page">
-        <div class="archive-record-photo-frame"><img id="archive-record-photo" alt="과거 사진"></div>
-        <div class="archive-record-heading"><h2 id="archive-record-title"></h2><div class="archive-record-date"><span id="archive-record-year"></span><small id="archive-record-region"></small></div></div>
-        <p id="archive-record-desc"></p><div class="archive-record-foot">BRIGHT AND SHINING</div>
-      </section>
-      <section id="archive-record-back" class="archive-record-page">
-        <h2>이 장소의 기억</h2><p class="archive-record-intro">서로 다른 사람들의 기억이 모여 이 장소의 새로운 역사가 됩니다.</p>
-        <div id="archive-record-memory-list" class="archive-record-memory-list">기억을 불러오는 중입니다.</div><div class="archive-record-foot">MEMORIES OF THIS PLACE</div>
-      </section>
-    </div></div>
-    <div class="archive-record-controls"><button type="button" id="archive-record-prev" aria-label="앞면 보기" onclick="showArchiveRecordPage(0)">‹</button><span id="archive-record-page-label">사진</span><button type="button" id="archive-record-next" aria-label="뒷면 보기" onclick="showArchiveRecordPage(1)">›</button></div>
-    <div class="archive-record-actions"><button type="button" id="archive-record-memory-btn" onclick="openCapsuleMemoryPanel()">기억 남기기</button><button type="button" onclick="showArchiveRecordPage(1)">기억 보기</button><button type="button" onclick="closeArchiveRecord()">닫기</button></div>
-    <div class="archive-record-hint" id="archive-record-hint">사진을 누르면 원본을 크게 볼 수 있습니다.</div>
+  <!-- 타임캡슐 흔적 열람: 한 장의 종이를 앞뒤로 넘기는 기록지 -->
+  <div id="archive-record-overlay" style="display:none;position:fixed;inset:0;z-index:19990;background:rgba(8,13,22,.78);align-items:center;justify-content:center;padding:12px;box-sizing:border-box">
+    <div class="archive-record-paper" role="dialog" aria-modal="true" aria-label="타임캡슐 사진과 장소의 기억">
+      <div class="archive-record-flip-stage">
+        <div class="archive-record-flipper">
+          <section id="archive-record-front" class="archive-record-page">
+            <div class="archive-record-photo-frame"><img id="archive-record-photo" alt="과거 사진"></div>
+            <div class="archive-record-heading">
+              <h2 id="archive-record-title"></h2>
+              <div class="archive-record-date"><span id="archive-record-year"></span><small id="archive-record-region"></small></div>
+            </div>
+            <p id="archive-record-desc"></p>
+            <div class="archive-record-foot">BRIGHT AND SHINING · ARCHIVE RECORD</div>
+            <div class="archive-record-actions">
+              <button type="button" onclick="openCapsuleMemoryPanel()">기억 남기기</button>
+              <button type="button" onclick="showArchiveRecordPage(1)">기억 보기</button>
+              <button type="button" onclick="closeArchiveRecord()">닫기</button>
+            </div>
+          </section>
+          <section id="archive-record-back" class="archive-record-page">
+            <h2>이 장소의 기억</h2>
+            <p class="archive-record-intro">서로 다른 사람들의 기억이 모여 이 장소의 새로운 역사가 됩니다.</p>
+            <div id="archive-record-memory-list" class="archive-record-memory-list">기억을 불러오는 중입니다.</div>
+            <div class="archive-record-foot">MEMORIES OF THIS PLACE</div>
+            <div class="archive-record-back-actions">
+              <button type="button" onclick="openCapsuleMemoryPanel()">기억 남기기</button>
+              <button type="button" onclick="showArchiveRecordPage(0)">사진으로 돌아가기</button>
+              <button type="button" onclick="closeArchiveRecord()">닫기</button>
+            </div>
+          </section>
+        </div>
+      </div>
+    </div>
   </div>
-</div>
-<div id="archive-photo-lightbox" onclick="closeArchiveRecordPhoto()" style="display:none;position:fixed;inset:0;z-index:21000;background:rgba(0,0,0,.92);align-items:center;justify-content:center;padding:20px;box-sizing:border-box">
-  <button type="button" aria-label="사진 닫기" onclick="event.stopPropagation();closeArchiveRecordPhoto()" style="position:absolute;top:18px;right:18px;width:42px;height:42px;border:1px solid rgba(255,255,255,.65);border-radius:50%;background:rgba(0,0,0,.35);color:white;font-size:28px;z-index:2">×</button>
-  <img id="archive-photo-lightbox-image" alt="원본 사진" onclick="event.stopPropagation()" style="max-width:100%;max-height:100%;object-fit:contain;box-shadow:0 8px 35px rgba(0,0,0,.5)">
-</div>
+  <div id="archive-photo-lightbox" onclick="closeArchiveRecordPhoto()" style="display:none;position:fixed;inset:0;z-index:23000;background:rgba(0,0,0,.92);align-items:center;justify-content:center;padding:20px;box-sizing:border-box">
+    <button type="button" aria-label="사진 닫기" onclick="event.stopPropagation();closeArchiveRecordPhoto()" style="position:absolute;top:18px;right:18px;width:42px;height:42px;border:1px solid rgba(255,255,255,.65);border-radius:50%;background:rgba(0,0,0,.35);color:white;font-size:28px;z-index:2">×</button>
+    <img id="archive-photo-lightbox-image" alt="원본 사진" onclick="event.stopPropagation()" style="max-width:100%;max-height:100%;object-fit:contain;box-shadow:0 8px 35px rgba(0,0,0,.5)">
+  </div>
 
 <!-- 복원된 3D 현장 AR: Android Studio 시연 프로젝트를 별도 화면으로 연결 -->
 <div id="capsule-ar-overlay" aria-label="3D 현장 AR 타임캡슐" style="display:none;position:fixed;inset:0;z-index:20000;background:#000;color:white">
