@@ -739,14 +739,13 @@
 
 <style id="archive-record-overlay-style">
 #archive-record-overlay{font-family:Georgia,"Noto Serif KR",serif}
-.archive-record-paper{
-  position:relative;width:min(92vw,560px);max-height:88vh;overflow:auto;
-  padding:clamp(22px,5vw,38px) clamp(22px,5vw,40px) 18px;
-  box-sizing:border-box;color:#49351f;
-  background:transparent url("./ar/assets/archive_page_paper.png") center/100% 100% no-repeat;
-  filter:drop-shadow(0 16px 35px rgba(0,0,0,.42));
-}
-.archive-record-page{min-height:360px;position:relative;padding-bottom:34px;box-sizing:border-box}
+.archive-record-paper{position:relative;width:min(92vw,560px);max-height:88vh;overflow:visible;padding:clamp(22px,5vw,38px) clamp(22px,5vw,40px) 18px;box-sizing:border-box;color:#49351f;filter:drop-shadow(0 16px 35px rgba(0,0,0,.42))}
+.archive-record-flip-stage{position:relative;perspective:1400px;min-height:360px}
+.archive-record-flipper{position:relative;min-height:360px;transform-style:preserve-3d;transition:transform .72s cubic-bezier(.2,.72,.25,1)}
+.archive-record-paper.is-back .archive-record-flipper{transform:rotateY(180deg)}
+.archive-record-page{position:absolute;inset:0;min-height:360px;padding:0 0 34px;box-sizing:border-box;backface-visibility:hidden;-webkit-backface-visibility:hidden;overflow:auto;background:transparent url("./ar/assets/archive_page_paper.png") center/100% 100% no-repeat}
+#archive-record-front{transform:rotateY(0deg)}
+#archive-record-back{transform:rotateY(180deg)}
 .archive-record-photo-frame{width:100%;height:min(38vh,300px);display:flex;align-items:center;justify-content:center;margin:0 auto 16px}
 .archive-record-photo-frame img{max-width:100%;max-height:100%;object-fit:contain;border:5px solid rgba(255,250,236,.88);box-shadow:0 2px 9px #6d512833}
 .archive-record-heading{display:flex;justify-content:space-between;align-items:flex-start;gap:10px;border-bottom:1px solid rgba(108,78,43,.45);padding-bottom:8px}
@@ -761,9 +760,9 @@
 .archive-record-memory-list .capsule-memory-item{padding:9px 0;border-bottom:1px solid rgba(120,88,50,.25);color:#382918}
 .archive-record-memory-list .capsule-memory-meta{font-size:10px;color:#806c50;margin-top:3px}
 .archive-record-controls{
-  position:absolute;left:10px;right:10px;bottom:10px;
+  position:relative;left:auto;right:auto;bottom:auto;
   display:flex;align-items:center;justify-content:space-between;
-  margin:0;pointer-events:none;
+  margin:8px 0;pointer-events:none;
 }
 .archive-record-controls button{
   pointer-events:auto;border:0;background:rgba(90,65,36,.10);
@@ -3873,10 +3872,10 @@ window.addEventListener('DOMContentLoaded',()=>{playProjectIntro();});
             const front=document.getElementById('archive-record-front');
             const back=document.getElementById('archive-record-back');
             if(!front||!back)return;
-            front.style.display=page===0?'block':'none';
-            back.style.display=page===1?'block':'none';
+            const paper=document.querySelector('#archive-record-overlay .archive-record-paper');
+            if(paper)paper.classList.toggle('is-back',page===1);
             const label=document.getElementById('archive-record-page-label');
-            if(label)label.textContent=page===0?'기록 · 1 / 2':'기억 · 2 / 2';
+            if(label)label.textContent=page===0?'사진':'이 장소의 기억';
             const list=document.getElementById('capsule-memory-list');
             const target=document.getElementById('archive-record-memory-list');
             if(list&&target)target.innerHTML=list.innerHTML;
@@ -3890,8 +3889,15 @@ window.addEventListener('DOMContentLoaded',()=>{playProjectIntro();});
         function openArchiveRecordPhoto(){
             const src=document.getElementById('archive-record-photo')?.src;
             if(!src)return;
-            const w=window.open('','_blank');
-            if(w){w.document.write('<!doctype html><meta name="viewport" content="width=device-width,initial-scale=1"><img src="'+src.replace(/"/g,'&quot;')+'" style="display:block;max-width:100%;height:auto;margin:auto">');w.document.close();}
+            const viewer=document.getElementById('archive-photo-lightbox');
+            const image=document.getElementById('archive-photo-lightbox-image');
+            if(!viewer||!image)return;
+            image.src=src;viewer.style.display='flex';
+        }
+        function closeArchiveRecordPhoto(){
+            const viewer=document.getElementById('archive-photo-lightbox');
+            const image=document.getElementById('archive-photo-lightbox-image');
+            if(viewer)viewer.style.display='none';if(image)image.removeAttribute('src');
         }
 
         function openCapsulePhotoDetail() {
@@ -4371,33 +4377,26 @@ function startBrightProjectGame(){
 
 <!-- 발견한 타임캡슐: 카메라 AR 없이 게임 화면 위에서 열람하는 기록지 -->
 <div id="archive-record-overlay" style="display:none;position:fixed;inset:0;z-index:19990;background:rgba(8,13,22,.78);align-items:center;justify-content:center;padding:18px 14px;box-sizing:border-box">
-  <div class="archive-record-paper" role="dialog" aria-modal="true" aria-label="타임캡슐 사진 기록지">
-    <section id="archive-record-front" class="archive-record-page">
-      <div class="archive-record-photo-frame"><img id="archive-record-photo" alt="과거 사진"></div>
-      <div class="archive-record-heading">
-        <h2 id="archive-record-title"></h2>
-        <div class="archive-record-date"><span id="archive-record-year"></span><small id="archive-record-region"></small></div>
-      </div>
-      <p id="archive-record-desc"></p>
-      <div class="archive-record-foot">BRIGHT AND SHINING · ARCHIVE RECORD</div>
-    </section>
-    <section id="archive-record-back" class="archive-record-page" style="display:none">
-      <h2>이 장소를 기억하는 사람들</h2>
-      <p class="archive-record-intro">서로 다른 사람들의 기억이 모여 이 장소의 새로운 역사가 됩니다.</p>
-      <div id="archive-record-memory-list" class="archive-record-memory-list">기억을 불러오는 중입니다.</div>
-      <div class="archive-record-foot">VISITOR MEMORIES</div>
-    </section>
-    <div class="archive-record-controls">
-      <button type="button" id="archive-record-prev" onclick="showArchiveRecordPage(0)">‹</button>
-      <span id="archive-record-page-label">기록 · 1 / 2</span>
-      <button type="button" id="archive-record-next" onclick="showArchiveRecordPage(1)">›</button>
-    </div>
-    <div class="archive-record-actions">
-      <button type="button" id="archive-record-memory-btn" onclick="openCapsuleMemoryPanel()">기억 남기기 · 기록 보기</button>
-      <button type="button" onclick="closeArchiveRecord()">닫기</button>
-    </div>
-    <div class="archive-record-hint" id="archive-record-hint">사진은 눌러서 원본을 확인하세요.</div>
+  <div class="archive-record-paper" role="dialog" aria-modal="true" aria-label="타임캡슐 사진과 장소의 기억">
+    <div class="archive-record-flip-stage"><div class="archive-record-flipper">
+      <section id="archive-record-front" class="archive-record-page">
+        <div class="archive-record-photo-frame"><img id="archive-record-photo" alt="과거 사진"></div>
+        <div class="archive-record-heading"><h2 id="archive-record-title"></h2><div class="archive-record-date"><span id="archive-record-year"></span><small id="archive-record-region"></small></div></div>
+        <p id="archive-record-desc"></p><div class="archive-record-foot">BRIGHT AND SHINING</div>
+      </section>
+      <section id="archive-record-back" class="archive-record-page">
+        <h2>이 장소의 기억</h2><p class="archive-record-intro">서로 다른 사람들의 기억이 모여 이 장소의 새로운 역사가 됩니다.</p>
+        <div id="archive-record-memory-list" class="archive-record-memory-list">기억을 불러오는 중입니다.</div><div class="archive-record-foot">MEMORIES OF THIS PLACE</div>
+      </section>
+    </div></div>
+    <div class="archive-record-controls"><button type="button" id="archive-record-prev" aria-label="앞면 보기" onclick="showArchiveRecordPage(0)">‹</button><span id="archive-record-page-label">사진</span><button type="button" id="archive-record-next" aria-label="뒷면 보기" onclick="showArchiveRecordPage(1)">›</button></div>
+    <div class="archive-record-actions"><button type="button" id="archive-record-memory-btn" onclick="openCapsuleMemoryPanel()">기억 남기기</button><button type="button" onclick="showArchiveRecordPage(1)">기억 보기</button><button type="button" onclick="closeArchiveRecord()">닫기</button></div>
+    <div class="archive-record-hint" id="archive-record-hint">사진을 누르면 원본을 크게 볼 수 있습니다.</div>
   </div>
+</div>
+<div id="archive-photo-lightbox" onclick="closeArchiveRecordPhoto()" style="display:none;position:fixed;inset:0;z-index:21000;background:rgba(0,0,0,.92);align-items:center;justify-content:center;padding:20px;box-sizing:border-box">
+  <button type="button" aria-label="사진 닫기" onclick="event.stopPropagation();closeArchiveRecordPhoto()" style="position:absolute;top:18px;right:18px;width:42px;height:42px;border:1px solid rgba(255,255,255,.65);border-radius:50%;background:rgba(0,0,0,.35);color:white;font-size:28px;z-index:2">×</button>
+  <img id="archive-photo-lightbox-image" alt="원본 사진" onclick="event.stopPropagation()" style="max-width:100%;max-height:100%;object-fit:contain;box-shadow:0 8px 35px rgba(0,0,0,.5)">
 </div>
 
 <!-- 복원된 3D 현장 AR: Android Studio 시연 프로젝트를 별도 화면으로 연결 -->
@@ -4483,7 +4482,7 @@ function openCapsuleMemoryPanel(){
   const capsule=currentMissionCapsule;
   if(!capsule){alert('기록을 확인할 타임캡슐 흔적을 먼저 선택해 주세요.');return;}
   capsuleMemoryTarget=capsule;
-  document.getElementById('capsule-memory-title').textContent='이 장소의 기억 기록';
+  document.getElementById('capsule-memory-title').textContent='이 장소의 기억';
   document.getElementById('capsule-memory-place').textContent=(capsule.title||'타임캡슐')+' · '+(capsule.region||'광명시');
   document.getElementById('capsule-memory-author').value='';
   document.getElementById('capsule-memory-text').value='';
