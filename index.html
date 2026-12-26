@@ -738,81 +738,35 @@
 
 
 <style id="archive-record-overlay-style">
-#archive-record-overlay{font-family:Georgia,"Noto Serif KR",serif}
-.archive-record-paper{position:relative;width:min(92vw,560px);max-height:88vh;overflow:visible;padding:clamp(22px,5vw,38px) clamp(22px,5vw,40px) 18px;box-sizing:border-box;color:#49351f;filter:drop-shadow(0 16px 35px rgba(0,0,0,.42))}
-.archive-record-flip-stage{position:relative;perspective:1400px;min-height:360px}
-.archive-record-flipper{position:relative;min-height:360px;transform-style:preserve-3d;transition:transform .72s cubic-bezier(.2,.72,.25,1)}
+#archive-record-overlay{font-family:Georgia,"Noto Serif KR",serif;z-index:19990}
+.archive-record-paper{position:relative;width:min(94vw,560px);height:min(70vh,690px);min-height:470px;max-height:760px;overflow:hidden;box-sizing:border-box;color:#49351f;filter:drop-shadow(0 16px 35px rgba(0,0,0,.42))}
+.archive-record-flip-stage{position:absolute;inset:0;perspective:1400px}
+.archive-record-flipper{position:relative;width:100%;height:100%;transform-style:preserve-3d;transition:transform .72s cubic-bezier(.2,.72,.25,1)}
 .archive-record-paper.is-back .archive-record-flipper{transform:rotateY(180deg)}
-.archive-record-page{position:absolute;inset:0;min-height:360px;padding:0 0 34px;box-sizing:border-box;backface-visibility:hidden;-webkit-backface-visibility:hidden;overflow:auto;background:transparent url("./ar/assets/archive_page_paper.png") center/100% 100% no-repeat}
+.archive-record-page{position:absolute;inset:0;width:100%;height:100%;box-sizing:border-box;padding:7% 7% 9%;overflow-y:auto;overflow-x:hidden;background:transparent url("./ar/assets/archive_page_paper.png") center/100% 100% no-repeat;backface-visibility:hidden;-webkit-backface-visibility:hidden}
 #archive-record-front{transform:rotateY(0deg)}
 #archive-record-back{transform:rotateY(180deg)}
-.archive-record-photo-frame{width:100%;height:min(38vh,300px);display:flex;align-items:center;justify-content:center;margin:0 auto 16px}
+.archive-record-photo-frame{width:100%;height:clamp(150px,27vh,245px);display:flex;align-items:center;justify-content:center;margin:0 auto 12px}
 .archive-record-photo-frame img{max-width:100%;max-height:100%;object-fit:contain;border:5px solid rgba(255,250,236,.88);box-shadow:0 2px 9px #6d512833}
 .archive-record-heading{display:flex;justify-content:space-between;align-items:flex-start;gap:10px;border-bottom:1px solid rgba(108,78,43,.45);padding-bottom:8px}
-.archive-record-heading h2{font-size:clamp(18px,4.5vw,24px);font-weight:500;margin:0;line-height:1.35}
-.archive-record-date{text-align:right;flex:0 0 auto;font-size:13px;line-height:1.5}
-.archive-record-date small{display:block;font-size:11px}
-#archive-record-desc{font-size:clamp(13px,3.3vw,16px);line-height:1.75;white-space:pre-wrap;margin:12px 0 30px}
-.archive-record-foot{position:absolute;bottom:0;left:0;font-size:9px;font-style:italic;letter-spacing:.04em;color:#856b49}
-#archive-record-back h2{font-size:clamp(17px,4.2vw,22px);font-weight:500;margin:10px 0 8px;border-bottom:1px solid #a88b62;padding-bottom:9px}
-.archive-record-intro{font-size:12px;line-height:1.6;margin:0 0 12px;color:#715b3e}
-.archive-record-memory-list{max-height:48vh;overflow:auto;font-size:13px;line-height:1.65}
-.archive-record-memory-list .capsule-memory-item{padding:9px 0;border-bottom:1px solid rgba(120,88,50,.25);color:#382918}
+.archive-record-heading h2{font-size:clamp(17px,4.2vw,23px);font-weight:500;margin:0;line-height:1.3;overflow-wrap:anywhere}
+.archive-record-date{text-align:right;flex:0 0 auto;font-size:clamp(11px,2.9vw,13px);line-height:1.45}
+.archive-record-date small{display:block;font-size:clamp(10px,2.6vw,11px)}
+#archive-record-desc{font-size:clamp(12px,3.1vw,15px);line-height:1.65;white-space:pre-wrap;overflow-wrap:anywhere;margin:10px 0 28px}
+.archive-record-foot{position:absolute;bottom:4%;left:7%;font-size:9px;font-style:italic;letter-spacing:.04em;color:#856b49}
+#archive-record-back h2{font-size:clamp(17px,4.2vw,22px);font-weight:500;margin:0 0 9px;border-bottom:1px solid #a88b62;padding-bottom:9px}
+.archive-record-intro{font-size:clamp(11px,2.9vw,13px);line-height:1.5;margin:0 0 12px;color:#715b3e;overflow-wrap:anywhere}
+.archive-record-memory-list{max-height:calc(100% - 105px);overflow-y:auto;font-size:clamp(11px,2.9vw,13px);line-height:1.55;padding-bottom:22px}
+.archive-record-memory-list .capsule-memory-item{padding:8px 0;border-bottom:1px solid rgba(120,88,50,.25);color:#382918;overflow-wrap:anywhere}
 .archive-record-memory-list .capsule-memory-meta{font-size:10px;color:#806c50;margin-top:3px}
-.archive-record-controls{
-  position:relative;left:auto;right:auto;bottom:auto;
-  display:flex;align-items:center;justify-content:space-between;
-  margin:8px 0;pointer-events:none;
-}
-.archive-record-controls button{
-  pointer-events:auto;border:0;background:rgba(90,65,36,.10);
-  color:#654728;font-size:17px;line-height:1;
-  width:27px;height:27px;padding:0;border-radius:50%;
-  display:flex;align-items:center;justify-content:center;
-}
+.archive-record-controls{display:flex;align-items:center;justify-content:space-between;margin:9px 0 7px;pointer-events:none}
+.archive-record-controls button{pointer-events:auto;border:0;background:rgba(90,65,36,.10);color:#654728;font-size:17px;line-height:1;width:27px;height:27px;padding:0;border-radius:50%;display:flex;align-items:center;justify-content:center}
 #archive-record-page-label{font-size:0;color:transparent}
-.archive-record-actions{display:flex;gap:8px;justify-content:center;flex-wrap:wrap}
-.archive-record-actions button{border:1px solid #98764c;border-radius:20px;background:rgba(255,248,230,.78);color:#4b351e;padding:9px 13px;font-size:12px;font-weight:600}
-.archive-record-hint{text-align:center;font-size:10px;color:#846c4a;margin-top:8px}
-@media(max-height:700px){.archive-record-paper{max-height:84vh;padding-top:18px}.archive-record-photo-frame{height:28vh}.archive-record-page{min-height:300px}}
-
-        /* 타임캡슐 선택창: 제목과 설명 없이 두 가지 행동만 간결하게 표시 */
-        #discovery-modal.capsule-choice-modal {
-            width:min(86vw,390px);
-            padding:22px;
-            border-radius:22px;
-            background:rgba(12,25,48,.88);
-            border:1px solid rgba(150,205,239,.28);
-            box-shadow:0 14px 38px rgba(0,0,0,.28);
-            backdrop-filter:blur(16px);
-            -webkit-backdrop-filter:blur(16px);
-        }
-        #discovery-modal.capsule-choice-modal button {
-            display:block;
-            width:100%;
-            min-height:54px;
-            margin:8px 0 0;
-            padding:13px 16px;
-            border-radius:14px;
-            font-size:15px;
-            font-weight:600;
-            letter-spacing:.01em;
-            cursor:pointer;
-            box-sizing:border-box;
-            transition:background .15s ease,border-color .15s ease;
-        }
-        #discovery-modal .capsule-choice-primary {
-            color:#f4f8ff;
-            background:rgba(53,104,151,.42);
-            border:1px solid rgba(151,211,248,.48);
-        }
-        #discovery-modal .capsule-choice-secondary {
-            color:rgba(235,242,250,.82);
-            background:rgba(255,255,255,.055);
-            border:1px solid rgba(210,225,240,.16);
-        }
-        #discovery-modal button:active { filter:brightness(1.14); }
-
+.archive-record-actions{display:flex;gap:7px;justify-content:center;flex-wrap:wrap}
+.archive-record-actions button{border:1px solid #98764c;border-radius:20px;background:rgba(255,248,230,.9);color:#4b351e;padding:9px 12px;font-size:12px;font-weight:600}
+.archive-record-hint{text-align:center;font-size:10px;color:#846c4a;margin-top:7px}
+@media(max-height:700px){.archive-record-paper{height:64vh;min-height:410px}.archive-record-photo-frame{height:22vh}.archive-record-page{padding-top:5%;padding-bottom:8%}}
+@media(max-width:380px){.archive-record-paper{width:94vw}.archive-record-page{padding-left:6%;padding-right:6%}.archive-record-photo-frame{height:22vh}}
 </style>
 
 </style>
@@ -4289,7 +4243,7 @@ function startBrightProjectGame(){
 </div>
 
 <!-- 타임캡슐 장소 기억 기록 -->
-<div id="capsule-memory-modal" class="modal" style="max-width:480px;max-height:82vh;overflow:auto;z-index:10030">
+<div id="capsule-memory-modal" class="modal" style="max-width:480px;max-height:82vh;overflow:auto;z-index:22010">
   <h3 id="capsule-memory-title">이 장소에 기억 남기기</h3>
   <p id="capsule-memory-place" style="font-size:12px;color:#60758a"></p>
   <label class="memory-form-label">표시 이름</label><input id="capsule-memory-author" class="form-input" maxlength="30" placeholder="예: 광명 시민">
@@ -4298,7 +4252,7 @@ function startBrightProjectGame(){
   <div id="capsule-memory-status" class="form-status">기록은 이 타임캡슐의 장소에 연결됩니다.</div>
   <button class="btn" onclick="submitCapsuleMemory()">기억 기록 남기기</button>
   <div class="memory-list-heading">이 장소에 남겨진 기억</div><div id="capsule-memory-list" class="capsule-memory-list">기록을 불러오는 중...</div>
-  <button class="btn btn-secondary" onclick="closeModal('capsule-memory-modal')">닫기</button>
+  <button class="btn btn-secondary" onclick="closeCapsuleMemoryPanel()">닫기</button>
 </div>
 
 <!-- 개인 모뉴먼트 신청 -->
@@ -4488,8 +4442,14 @@ function openCapsuleMemoryPanel(){
   document.getElementById('capsule-memory-text').value='';
   document.getElementById('capsule-memory-password').value='';
   document.getElementById('capsule-memory-status').textContent='로그인한 참여자가 이 사진 기록에 기억을 남길 수 있습니다.';
-  document.getElementById('capsule-memory-modal').style.display='block';
+  const memoryModal=document.getElementById('capsule-memory-modal');
+  memoryModal.style.zIndex='22010';
+  memoryModal.style.display='block';
   loadCapsuleMemoryList(capsule.id);
+}
+function closeCapsuleMemoryPanel(){
+  closeModal('capsule-memory-modal');
+  showArchiveRecordPage(1);
 }
 function renderCapsuleMemoryItems(capsuleId,items=[]){
   const list=document.getElementById('capsule-memory-list');if(!list)return;
@@ -4531,6 +4491,8 @@ async function submitCapsuleMemory(){
     await db.collection('capsule_memories').add(payload);
     document.getElementById('capsule-memory-text').value='';document.getElementById('capsule-memory-password').value='';
     status.textContent='서버 저장 및 공유가 완료되었습니다.';
+    closeModal('capsule-memory-modal');
+    showArchiveRecordPage(1);
   }catch(err){console.error('[방명록 저장]',err);status.textContent='서버 저장 실패: '+(err.code||'오류')+' / '+(err.message||err);}
   finally{if(btn)btn.disabled=false;}
 }
